@@ -859,33 +859,11 @@ const assert = require("node:assert/strict");
       window.addEventListener("error", (event) => window.__touchPageErrors.push(event.message));
     });
     const touchPage = await touchContext.newPage();
+    await touchPage.clock.install({ time: new Date("2026-11-13T12:00:00Z") });
     await touchPage.goto("http://127.0.0.1:8003/");
     await touchPage.locator("#dashboard").waitFor({ state: "visible" });
     await touchPage.locator("#tab-analytics").tap();
     await touchPage.locator("#panel-analytics").waitFor({ state: "visible" });
-    await touchPage.waitForFunction(
-      () => document.querySelector("#analysisMetrics")?.children.length === 3,
-      null,
-      { timeout: 10000 },
-    ).catch(async () => {
-      const diagnostic = await touchPage.evaluate(() => ({
-        dashboardHidden: document.querySelector("#dashboard")?.hidden,
-        authHidden: document.querySelector("#auth")?.hidden,
-        panelHidden: document.querySelector("#panel-analytics")?.hidden,
-        analysisContentHidden: document.querySelector("#analysisContent")?.hidden,
-        mode: document.querySelector("#analysisMode")?.value,
-        date: document.querySelector("#analysisDate")?.value,
-        error: document.querySelector("#analysisError")?.textContent,
-        metricCount: document.querySelector("#analysisMetrics")?.children.length,
-        metricMarkup: document.querySelector("#analysisMetrics")?.innerHTML,
-        today: typeof todayDate === "function" ? todayDate() : "unavailable",
-        monthKeys: typeof state === "undefined" ? "state unavailable" : Object.keys(state.months || {}),
-        view: document.querySelector("#dashboard")?.dataset.view,
-        navigation: window.__financeNavigation || [],
-        pageErrors: window.__touchPageErrors || [],
-      }));
-      throw new Error("Touch analytics render diagnostics: " + JSON.stringify(diagnostic));
-    });
     const touchHelpButton = touchPage.locator(
       '#analysisMetrics [aria-label="О показателе «Медиана»"]',
     );

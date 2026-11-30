@@ -29,7 +29,6 @@
     }
     $("dashboard").dataset.view = current;
     document.dispatchEvent(new Event("finance-navigation"));
-    if (current === "analytics" && typeof render === "function") render();
   }
   function choose(tab) {
     current = tab.dataset.tab;
