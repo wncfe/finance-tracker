@@ -88,12 +88,8 @@ const money = (n) =>
     currency: "RUB",
     maximumFractionDigits: n % 100 ? 2 : 0,
   }).format(n / 100);
-const signedRubles = new Intl.NumberFormat("ru-RU", {
-  style: "currency",
-  currency: "RUB",
-  maximumFractionDigits: 0,
-  signDisplay: "exceptZero",
-});
+const signedRubles = (n) =>
+  `${n > 0 ? "+" : n < 0 ? "−" : ""}${money(Math.abs(n))}`;
 const monthWithDay = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
 const esc = (s) =>
   String(s).replace(
@@ -303,7 +299,7 @@ function render() {
   const setForecast = (id, result) => {
     const el = $(id);
     el.querySelector("strong").textContent = result.status === "forecast"
-      ? signedRubles.format(result.forecast / 100)
+      ? signedRubles(result.forecast)
       : { closed: "Неделя закрыта", actual: "Период завершён", insufficient: "Недостаточно истории" }[result.status];
     el.querySelector("strong").classList.toggle("negative", result.status === "forecast" && result.forecast < 0);
   };
@@ -326,9 +322,7 @@ function render() {
       const progress = w.limit > 0
         ? Math.min(100, Math.max(0, (weekTotal / w.limit) * 100))
         : Number(weekTotal > 0) * 100;
-      const displayBalance = left !== 0 && Math.abs(left) < 100
-        ? `${left > 0 ? "+" : ""}${money(left)}`
-        : signedRubles.format(left / 100);
+      const displayBalance = signedRubles(left);
       const label = `${status}, ${dates} ${monthName}. Осталось ${money(left)}. Потрачено ${money(weekTotal)} из ${money(w.limit)}`;
       return `<button type="button" class="week-row${isCurrent ? " is-current" : ""}${left < 0 ? " is-over-budget" : ""}"
         data-week="${i}" aria-label="${esc(label)}"${isCurrent ? ' aria-current="date"' : ""}>

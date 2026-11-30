@@ -179,9 +179,11 @@ class Handler(BaseHTTPRequestHandler):
                 state = budget.apply(before, data['action'])
                 finance_store.save(db,user[0],before,state)
                 db.execute('INSERT INTO operations VALUES(?,?,?)', (user[0], operation_id, payload))
-                db.execute('UPDATE users SET revision=revision+1 WHERE id=?',(user[0],)); db.commit()
+                db.execute('UPDATE users SET revision=revision+1 WHERE id=?',(user[0],))
                 # A custom category name may already exist in the shared table: return what was actually stored.
-                if data['action'].get('type')=='category_save':state=finance_store.load(db,user[0])
+                if data['action'].get('type')=='category_save':
+                    state=finance_store.load(db,user[0])
+                db.commit()
                 self.send(200,{'state':state,'revision':user[2]+1})
         except ValueError as exc: self.send(400,{'error':str(exc)})
         except (KeyError,TypeError,IndexError,AttributeError): self.send(400,{'error':'Некорректный запрос'})
