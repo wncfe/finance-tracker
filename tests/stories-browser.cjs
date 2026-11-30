@@ -169,7 +169,7 @@ const path = require("node:path");
     await page.mouse.down();
     await page.mouse.move(x - 100, y);
     await page.mouse.up();
-    assert.equal(await page.locator("#storyTitle").innerText(), preview);
+    assert.equal(await page.locator("#storyTitle").innerText(), changedPreview);
     while (
       (await page.locator("#storyNext").getAttribute("aria-label")) !==
       "Завершить просмотр"
