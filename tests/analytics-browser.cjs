@@ -180,9 +180,9 @@ const assert = require("node:assert/strict");
     assert.equal(await page.locator("#spendingPace").isVisible(), true);
     assert.match(
       await page.locator("#paceHeadline").textContent(),
-      /Сравнение появится, когда накопится история/,
+      /5\s066,67.*больше обычного/,
     );
-    assert.equal(await page.locator("#paceChart").isVisible(), false);
+    assert.equal(await page.locator("#paceChart").isVisible(), true);
     assert.equal(
       await page.locator("#trendDailyDetails").getAttribute("open"),
       null,
@@ -516,10 +516,6 @@ const assert = require("node:assert/strict");
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.evaluate(() => {
       window.paceFixtureBackup = JSON.stringify(state);
-      for (const month of ["2026-08", "2026-09", "2026-10"])
-        state.months[month].weeks.forEach((w) => (w.closed = true));
-      state = { ...state };
-      render();
     });
     assert.equal(await page.locator(".pace-reference").count(), 1);
     assert.match(
@@ -661,8 +657,8 @@ const assert = require("node:assert/strict");
       render();
     }, currentPaceRows);
     await page.evaluate(() => {
-      state.months["2026-09"].weeks[0].closed = false;
-      state.months["2026-08"].weeks[0].closed = false;
+      state.months["2026-09"].expenses = [];
+      state.months["2026-08"].expenses = [];
       state = { ...state };
       render();
     });

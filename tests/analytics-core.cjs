@@ -411,7 +411,7 @@ assert.ok(
   "mixed history must expose partial coverage",
 );
 
-// Monthly historical pace: fixed cohort, closed-ledger eligibility and integer reconciliation.
+// Monthly historical pace: fixed cohort, recorded expenses and integer reconciliation.
 const paceState = { months: {} };
 function paceMonth(month, day, amount, closed = true, category = "Кафе") {
   const end = Number(A.range("month", month + "-01").to.slice(8));
@@ -448,15 +448,17 @@ assert.equal(
 );
 assert.equal(pace.commonDays, 30);
 assert.equal(pace.expected.at(-1).day, 30);
+const closedPace = pace;
 paceState.months["2026-09"].weeks[0].closed = false;
+pace = A.spendingPace(paceState, "2026-11", "2026-11-13", "2026-11-13");
+assert.deepEqual(pace, closedPace);
+paceState.months["2026-08"].expenses[0].date = "2026-08-02";
 pace = A.spendingPace(paceState, "2026-11", "2026-11-13", "2026-11-13");
 assert.equal(pace.count, 2);
 assert.equal(pace.status, "preliminary");
-paceState.months["2026-08"].expenses[0].date = "2026-08-02";
-pace = A.spendingPace(paceState, "2026-11", "2026-11-13", "2026-11-13");
-assert.equal(pace.count, 1);
 assert.ok(pace.history.excluded.some((m) => m.month === "2026-08"));
-paceState.months["2026-10"].weeks[0].closed = false;
+paceState.months["2026-09"].expenses = [];
+paceState.months["2026-10"].expenses = [];
 pace = A.spendingPace(paceState, "2026-11", "2026-11-13", "2026-11-13");
 assert.equal(pace.count, 0);
 assert.equal(pace.delta, null);
@@ -489,6 +491,7 @@ pace = A.spendingPace(shortMonths, "2024-03", "2024-03-13", "2024-04-01");
 assert.equal(pace.count, 2);
 assert.equal(pace.expected.at(-1).day, 29);
 const rounding = JSON.parse(paceBefore);
+rounding.months["2026-10"].weeks[0].closed = false;
 rounding.months["2026-08"].expenses.push(
   { date: "2026-08-01", amount: 1, category: "A" },
   { date: "2026-08-01", amount: 1, category: "B" },

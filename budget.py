@@ -77,8 +77,6 @@ def ensure(state, key):
 def spent(m, i=None):
     return sum(e['amount'] for e in m['expenses'] if i is None or e['week'] == i)
 
-OVERSPEND_ERROR = 'Перерасход больше, чем осталось на следующие недели. Увеличьте бюджет месяца'
-
 def accounted(w):
     # Settlement funds future weeks without rewriting the historical limit.
     return w.get('settled', w['limit'])
@@ -289,27 +287,24 @@ def _apply_action(state, action, today):
             mode = action['mode']
             if mode not in ('next','remaining','month'):
                 raise ValueError('Выберите способ распределения')
-            ids = [j for j,v in enumerate(m['weeks']) if not v['closed'] and j != i and (mode=='month' or j>i)]
+            ids = [j for j,v in enumerate(m['weeks']) if not v['closed'] and j > i]
             if mode == 'next':
                 ids = ids[:1]
             if ids:
-                total = sum(m['weeks'][j]['limit'] for j in ids)+w['limit']-spent(m,i)
+                actual = spent(m, i)
+                total = sum(m['weeks'][j]['limit'] for j in ids) + w['limit'] - actual
                 if total < 0 and mode == 'next':
                     # Overspend larger than the next week's limit drains the following open weeks in order.
                     later = [j for j,v in enumerate(m['weeks']) if not v['closed'] and j > ids[0]]
                     deficit = -total
-                    if deficit > sum(m['weeks'][j]['limit'] for j in later):
-                        raise ValueError(OVERSPEND_ERROR)
                     m['weeks'][ids[0]]['limit'] = 0
                     for j in later:
                         take = min(m['weeks'][j]['limit'], deficit)
                         m['weeks'][j]['limit'] -= take
                         deficit -= take
                 else:
-                    if total < 0:
-                        raise ValueError(OVERSPEND_ERROR)
-                    rebalance(m, ids, total)
-                w['settled'] = spent(m,i)
+                    rebalance(m, ids, max(0, total))
+                w['settled'] = actual
             w['closed'] = True
         else:
             raise ValueError('Неизвестное действие')
