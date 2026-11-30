@@ -42,22 +42,36 @@ const path = require("node:path");
     await page.clock.setFixedTime(new Date("2026-12-01T04:05:00Z"));
     let login = "first",
       authenticated = true;
-    const expenses = Array.from({ length: 30 }, (_, i) => ({
-      id: "ex-" + i,
-      date: "2026-11-" + String(i + 1).padStart(2, "0"),
-      category: i % 2 ? "Кофейни" : "Покупки",
-      note: "Кофе <тест>",
-      amount: (i + 1) * 10000,
-      week: 0,
-    }));
+    const expenses = [];
+    for (const month of ["2026-10", "2026-11"]) {
+      const lastDay = month === "2026-10" ? 31 : 30;
+      for (let day = 1; day <= lastDay; day++) {
+        const category = day % 2 ? "Кофейни" : "Покупки";
+        expenses.push({
+          id: `ex-${month}-${day}`,
+          date: `${month}-${String(day).padStart(2, "0")}`,
+          category,
+          note: "Кофе <тест>",
+          amount: (day + 1) * 10000,
+          week: 0,
+        });
+      }
+    }
     const state = {
       months: {
+        "2026-10": {
+          budget: 5000000,
+          weeks: [
+            { start: 1, end: 31, days: 31, limit: 5000000, closed: false },
+          ],
+          expenses: expenses.filter((item) => item.date.startsWith("2026-10")),
+        },
         "2026-11": {
           budget: 5000000,
           weeks: [
             { start: 1, end: 30, days: 30, limit: 5000000, closed: false },
           ],
-          expenses,
+          expenses: expenses.filter((item) => item.date.startsWith("2026-11")),
         },
       },
       merchants: [],
@@ -82,30 +96,69 @@ const path = require("node:path");
     });
     await page.goto("http://127.0.0.1:" + server.address().port);
     const month = page.locator('#storyFeed [data-pack="month-2026-11-01"]');
+    await page.setViewportSize({ width: 360, height: 800 });
+    await fs.mkdir("artifacts/stories-v2", { recursive: true });
+    await page.locator("#storyShelf").screenshot({
+      path: "artifacts/stories-v2/mobile-shelf.png",
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await month.click();
+    assert.equal((await page.locator("#storyViewer").boundingBox()).width, 440);
     assert.match(await page.locator("#storyTitle").innerText(), /ноябрь/);
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("Escape");
-    await page.reload();
-    await month.click();
-    assert.equal(
-      await page.locator("#storyTitle").innerText(),
-      "Сколько ты потратил",
-    );
-    await page.keyboard.press("ArrowRight");
+    const preview = await month.locator("strong").innerText();
+    assert.equal(await page.locator(".story-value").innerText(), preview);
+    await page.locator("#storyNext").click();
+    assert.equal(await page.locator("#storyTitle").innerText(), preview);
     await page.locator("#storyExplanation summary").click();
     assert.match(await page.locator("#storyMethod").innerText(), /категории/);
-    await page.locator("#storySource").click();
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.screenshot({
+      path: "artifacts/stories-v2/comparison-explanation.png",
+    });
+    const sourceOptions = page.locator("#storySourceOptions button");
+    assert.equal(await sourceOptions.count(), 2);
+    assert.match(await sourceOptions.nth(0).innerText(), /Этот месяц/);
+    assert.match(await sourceOptions.nth(1).innerText(), /Прошлый месяц/);
+    await sourceOptions.nth(0).click();
     assert.equal(await page.locator("#analysisDetails .entry").count(), 15);
+    assert.match(
+      await page.locator("#analysisDetailsBody").innerText(),
+      /Всего:/,
+    );
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#storyViewer").isVisible(), true);
+    assert.equal(await page.locator("#storyTitle").innerText(), preview);
+    await page.locator("#storySourceOptions button").nth(1).click();
+    assert.equal(await page.locator("#analysisDetails .entry").count(), 16);
+    assert.match(
+      await page.locator("#analysisDetailsBody").innerText(),
+      /Всего:/,
+    );
     await page.keyboard.press("Escape");
-    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator("#storyTitle").innerText(), preview);
+    await page.keyboard.press("Escape");
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.dataset.pack),
+      "month-2026-11-01",
+    );
+    state.months["2026-10"].expenses[0].amount += 500;
+    await page.reload();
+    await month.click();
+    const changedPreview = await month.locator("strong").innerText();
+    assert.notEqual(changedPreview, preview);
+    assert.equal(await page.locator("#storyTitle").innerText(), changedPreview);
+    await page.locator("#storyExplanation summary").click();
+    assert.match(await page.locator("#storyMethod").innerText(), /версия 2/);
+    await page.keyboard.press("Escape");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.locator("#storyAll").click();
     await page.locator('#storyArchive [data-pack="month-2026-11-01"]').click();
     const box = await page.locator("#storyViewer").boundingBox();
-    assert.equal(box.width, 390);
-    assert.equal(box.height, 844);
+    assert.equal(box.width, 360);
+    assert.equal(box.height, 800);
+    while ((await page.locator("#storyTitle").innerText()) !== "Твой ноябрь")
+      await page.locator("#storyPrev").click();
     const canvas = await page.locator("#storyCanvas").boundingBox();
     const x = canvas.x + canvas.width * 0.8,
       y = canvas.y + canvas.height * 0.5;
@@ -113,7 +166,7 @@ const path = require("node:path");
     await page.mouse.down();
     await page.mouse.move(x - 100, y);
     await page.mouse.up();
-    assert.equal(await page.locator("#storyTitle").innerText(), "Ритм месяца");
+    assert.equal(await page.locator("#storyTitle").innerText(), preview);
     while (
       (await page.locator("#storyNext").getAttribute("aria-label")) !==
       "Завершить просмотр"
@@ -123,6 +176,15 @@ const path = require("node:path");
     await page
       .locator('#storyArchive [data-pack="month-2026-11-01"].seen')
       .waitFor();
+    assert.equal(
+      await page.evaluate(
+        () =>
+          JSON.parse(
+            localStorage.getItem("financial-stories:v1:first:month-2026-11-01"),
+          ).complete,
+      ),
+      true,
+    );
     await page.keyboard.press("Escape");
     await page.locator("#logout").click();
     await page.locator("#auth").waitFor({ state: "visible" });
@@ -131,6 +193,39 @@ const path = require("node:path");
     await page.reload();
     await month.click();
     assert.match(await page.locator("#storyTitle").innerText(), /ноябрь/);
+    assert.equal(
+      await page.evaluate(
+        () =>
+          JSON.parse(
+            localStorage.getItem(
+              "financial-stories:v1:second:month-2026-11-01",
+            ),
+          ).position,
+      ),
+      0,
+    );
+    assert.equal(
+      await page.evaluate(
+        () =>
+          JSON.parse(
+            localStorage.getItem("financial-stories:v1:first:month-2026-11-01"),
+          ).complete,
+      ),
+      true,
+    );
+    await page.keyboard.press("Escape");
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "financial-stories:v1:second:month-2026-11-01",
+        JSON.stringify({ position: 999, complete: false }),
+      ),
+    );
+    await page.reload();
+    await month.click();
+    assert.equal(
+      await page.locator("#storyNext").getAttribute("aria-label"),
+      "Завершить просмотр",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Financial Stories: desktop, mobile, swipe, archive, sources, resume and account isolation passed",
