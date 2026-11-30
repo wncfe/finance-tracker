@@ -111,7 +111,10 @@ const path = require("node:path");
     await page.locator("#storyNext").click();
     assert.equal(await page.locator("#storyTitle").innerText(), preview);
     await page.locator("#storyExplanation summary").click();
-    assert.match(await page.locator("#storyMethod").innerText(), /категории/);
+    assert.match(
+      await page.locator("#storyMethod").innerText(),
+      /полных сумм|не меньше восьми дат/,
+    );
     await page.setViewportSize({ width: 360, height: 800 });
     await page.screenshot({
       path: "artifacts/stories-v2/comparison-explanation.png",
