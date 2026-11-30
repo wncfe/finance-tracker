@@ -845,19 +845,6 @@ const assert = require("node:assert/strict");
       isMobile: true,
       hasTouch: true,
     });
-    await touchContext.addInitScript(() => {
-      window.__financeNavigation = [];
-      window.__touchPageErrors = [];
-      document.addEventListener("finance-navigation", () => {
-        queueMicrotask(() => window.__financeNavigation.push({
-          view: document.querySelector("#dashboard")?.dataset.view,
-          dashboardHidden: document.querySelector("#dashboard")?.hidden,
-          panelHidden: document.querySelector("#panel-analytics")?.hidden,
-          metricCount: document.querySelector("#analysisMetrics")?.children.length,
-        }));
-      });
-      window.addEventListener("error", (event) => window.__touchPageErrors.push(event.message));
-    });
     const touchPage = await touchContext.newPage();
     await touchPage.clock.install({ time: new Date("2026-11-13T12:00:00Z") });
     await touchPage.goto("http://127.0.0.1:8003/");
