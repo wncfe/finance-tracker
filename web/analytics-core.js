@@ -461,7 +461,6 @@
       anomalies: anomalies(source, p, today),
     };
   }
-  // Closed weeks are a conservative proxy for a completed ledger, not proof of completeness.
   function historicalMonths(
     state,
     month,
@@ -488,23 +487,11 @@
       const p = range("month", key + "-01"),
         m = state.months[key];
       let reason = "";
-      if (!m) reason = "Нет данных";
+      if (!m?.expenses.length) reason = "Нет записанных расходов";
       else if (!source.first || source.first > p.from)
         reason = "Учёт ещё не начался или начат в середине месяца";
       else if (length(p) < requiredDay)
         reason = `Нет ${requiredDay}-го дня месяца`;
-      else {
-        let next = 1;
-        const closed =
-          m.weeks?.length &&
-          m.weeks.every((w) => {
-            const valid = w.closed && w.start === next && w.end >= w.start;
-            next = w.end + 1;
-            return valid;
-          }) &&
-          next === length(p) + 1;
-        if (!closed) reason = "Месяц не закрыт полностью";
-      }
       if (reason) excluded.push({ month: key, reason });
       else accepted.push({ month: key, period: p, days: length(p) });
     }

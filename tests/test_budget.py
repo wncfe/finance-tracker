@@ -37,11 +37,25 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(m['weeks'][2]['limit'],limits[2]-1000)
         self.assertEqual(m['weeks'][3:],[dict(w) for w in self.state['months']['2026-11']['weeks'][3:]])
         self.assertEqual(sum(budget.accounted(w) for w in m['weeks']),m['budget'])
-        state=budget.apply({'months':{}},{'month':'2026-11','type':'budget','amount':1000})
-        state=budget.apply(state,dict(month='2026-11',type='expense',week=0,date='2026-11-02',amount=5000,category='Кофейни'))
-        for mode in ('next','remaining','month'):
-            with self.assertRaisesRegex(ValueError,'Перерасход больше'):
-                budget.apply(state,dict(month='2026-11',type='close',week=0,mode=mode))
+
+    def test_close_last_two_weeks_when_month_is_overspent(self):
+        month = '2026-11'
+        initial = self.state
+        weeks = initial['months'][month]['weeks']
+        for mode in ('next', 'remaining', 'month'):
+            with self.subTest(mode=mode):
+                self.state = initial
+                for i, week in enumerate(weeks):
+                    extra = 100000 if i >= len(weeks) - 2 else 0
+                    self.act(type='expense', week=i, date=f"{month}-{week['start']:02}",
+                             amount=week['limit'] + extra, category='Кафе')
+                    m = self.act(type='close', week=i, mode=mode)
+                    if i == len(weeks) - 2:
+                        self.assertEqual(m['weeks'][i]['settled'], week['limit'] + extra)
+                        self.assertEqual(m['weeks'][-1]['limit'], 0)
+                self.assertTrue(all(w['closed'] for w in m['weeks']))
+                self.assertEqual(m['budget'], 300000)
+                self.assertEqual(m['budget'] - budget.spent(m), -200000)
 
     def test_calendar_and_rounding(self):
         for year in range(2024,2028):

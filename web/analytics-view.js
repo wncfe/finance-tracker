@@ -503,7 +503,7 @@
       n = r.count;
     $("paceHeadline").innerHTML = n
       ? `<strong class="pace-amount ${r.delta > 0 ? "pace-above" : ""}">${r.delta ? money(Math.abs(r.delta)) : ""}</strong><p>${r.delta > 0 ? "больше обычного" : r.delta < 0 ? "меньше обычного" : "Расходы на привычном уровне"}${n < 3 ? " · предварительно" : ""}</p>`
-      : '<p class="pace-empty">Сравнение появится, когда накопится история за закрытые месяцы.</p>';
+      : '<p class="pace-empty">Сравнение появится, когда накопится история расходов за прошлые месяцы.</p>';
     $("paceChart").hidden = !n;
     $("paceSelection").hidden = !n;
     $("paceWindow").parentElement.hidden =
@@ -526,7 +526,7 @@
         : "");
     const paceHelp = n
       ? `Сравниваем накопленные расходы к тому же числу. Из последних ${r.history.window} мес. подошло ${n}.`
-      : "Для сравнения берём месяцы с учётом с первого дня и всеми закрытыми неделями.";
+      : "Для сравнения берём прошлые месяцы с записанными расходами. Первый месяц учёта подходит, если первая запись была 1-го числа.";
     const paceHelpButton = $("paceHelp");
     paceHelpButton.dataset.analyticsHelp = paceHelp;
     paceHelpButton.setAttribute("aria-description", paceHelp);

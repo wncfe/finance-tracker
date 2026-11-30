@@ -111,8 +111,6 @@ export const spent = (m, i) =>
   m.expenses
     .filter((e) => i === undefined || e.week === i)
     .reduce((s, e) => s + e.amount, 0);
-const OVERSPEND_ERROR =
-  "Перерасход больше, чем осталось на следующие недели. Увеличьте бюджет месяца";
 const openWeeks = (m) => m.weeks.flatMap((w, i) => (w.closed ? [] : [i]));
 
 export function reconcileBudgets(state) {
@@ -501,16 +499,13 @@ function applyAction(state, action, today) {
       let ids = open().filter((j) => j > i);
       if (action.mode === "next") ids = ids.slice(0, 1);
       if (ids.length) {
+        const actual = spent(m, i);
         const total =
-          ids.reduce((s, j) => s + m.weeks[j].limit, 0) + w.limit - spent(m, i);
+          ids.reduce((s, j) => s + m.weeks[j].limit, 0) + w.limit - actual;
         if (total < 0 && action.mode === "next") {
           // Overspend larger than the next week's limit drains the following open weeks in order.
           const later = open().filter((j) => j > ids[0]);
           let deficit = -total;
-          check(
-            deficit <= later.reduce((s, j) => s + m.weeks[j].limit, 0),
-            OVERSPEND_ERROR,
-          );
           m.weeks[ids[0]].limit = 0;
           for (const j of later) {
             const take = Math.min(m.weeks[j].limit, deficit);
@@ -518,10 +513,9 @@ function applyAction(state, action, today) {
             deficit -= take;
           }
         } else {
-          check(total >= 0, OVERSPEND_ERROR);
-          rebalance(m, ids, total);
+          rebalance(m, ids, Math.max(0, total));
         }
-        w.settled = spent(m, i);
+        w.settled = actual;
       }
       w.closed = true;
     } else throw Error("Неизвестное действие");

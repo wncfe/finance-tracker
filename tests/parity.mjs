@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { apply, reconcileBudgets, spent } from "../cloudflare/budget.mjs";
 const actions = [];
+const overspentMonth = "2027-11";
 for (let year = 2024; year <= 2027; year++)
   for (let month = 1; month <= 12; month++)
     actions.push({
@@ -71,6 +72,18 @@ actions.push({
     hidden: true,
   },
 });
+actions.push(
+  {
+    type: "expense",
+    month: overspentMonth,
+    week: 0,
+    amount: 1500000,
+    date: `${overspentMonth}-01`,
+    category: "Кафе",
+  },
+  { type: "close", month: overspentMonth, week: 0, mode: "next" },
+  { type: "close", month: overspentMonth, week: 1, mode: "remaining" },
+);
 const python = spawnSync(
   "python",
   [
@@ -96,10 +109,17 @@ actions.forEach((a, i) => {
   Object.values(state.months).forEach((m) =>
     assert.equal(
       m.weeks.reduce((sum, w) => sum + (w.settled ?? w.limit), 0),
-      m.budget,
+      Math.max(
+        m.budget,
+        m.weeks.reduce((sum, w) => sum + (w.settled ?? 0), 0),
+      ),
     ),
   );
 });
+assert.deepEqual(
+  state.months[overspentMonth].weeks.slice(1).map((w) => w.limit),
+  state.months[overspentMonth].weeks.slice(1).map(() => 0),
+);
 for (const mode of ["next", "remaining", "month"]) {
   const initial = apply(
     { months: {} },
