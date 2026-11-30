@@ -31,6 +31,7 @@ const assert = require("node:assert/strict");
     page.on("pageerror", (e) => errors.push(e.message));
     await page.clock.setFixedTime(new Date("2026-11-27T12:00:00+05:00"));
     await page.goto("http://127.0.0.1:8001/");
+    await page.locator("#auth").waitFor({ state: "visible" });
     await page.locator("[name=login]").fill("browser-test");
     await page.locator("[name=password]").fill("browser-password-123");
     await page.locator("#register").click();
