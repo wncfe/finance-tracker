@@ -847,7 +847,9 @@ const assert = require("node:assert/strict");
     });
     const touchPage = await touchContext.newPage();
     await touchPage.goto("http://127.0.0.1:8003/");
+    await touchPage.locator("#dashboard").waitFor({ state: "visible" });
     await touchPage.locator("#tab-analytics").tap();
+    await touchPage.locator("#panel-analytics").waitFor({ state: "visible" });
     await touchPage
       .getByRole("button", { name: "О показателе «Медиана»" })
       .tap();
@@ -860,7 +862,7 @@ const assert = require("node:assert/strict");
     await touchHelp.waitFor({ state: "hidden" });
     await touchContext.close();
     console.log(
-      "Analytics browser passed: filters, drill-down, forecast, reports, help, future dates, keyboard, 320/390/768/1024/1440px, chart geometry/CSP, empty states and long periods. Screenshots: " +
+      "Analytics browser passed: filters, drill-down, budget pace, reports, help, future dates, keyboard, 320/390/768/1024/1440px, chart geometry/CSP, empty states and long periods. Screenshots: " +
         dir,
     );
   } catch (e) {
