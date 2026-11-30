@@ -845,37 +845,15 @@ const assert = require("node:assert/strict");
       isMobile: true,
       hasTouch: true,
     });
-    const touchPage = await touchContext.newPage(),
-      touchErrors = [];
-    touchPage.on("pageerror", (e) => touchErrors.push(e.message));
-    await touchPage.addInitScript(() => {
-      window.navigationEvents = 0;
-      document.addEventListener("finance-navigation", () => {
-        window.navigationEvents += 1;
-      });
-    });
+    const touchPage = await touchContext.newPage();
     await touchPage.goto("http://127.0.0.1:8003/");
     await touchPage.locator("#dashboard").waitFor({ state: "visible" });
     await touchPage.locator("#tab-analytics").tap();
     await touchPage.locator("#panel-analytics").waitFor({ state: "visible" });
     const touchHelpButton = touchPage.locator(
-        '#analysisMetrics [aria-label="О показателе «Медиана»"]',
-      ),
-      touchMetrics = await touchPage.locator("#analysisMetrics").innerHTML();
-    assert.equal(
-      await touchHelpButton.count(),
-      1,
-      "Touch analytics metrics missing; events=" +
-        (await touchPage.evaluate(() => window.navigationEvents)) +
-        "; view=" +
-        (await touchPage.locator("#dashboard").getAttribute("data-view")) +
-        "; panelHidden=" +
-        (await touchPage.locator("#panel-analytics").evaluate((el) => el.hidden)) +
-        "; errors=" +
-        JSON.stringify(touchErrors) +
-        "; markup=" +
-        touchMetrics,
+      '#analysisMetrics [aria-label="О показателе «Медиана»"]',
     );
+    await touchHelpButton.waitFor({ state: "visible" });
     await touchHelpButton.tap();
     const touchHelp = touchPage.getByRole("tooltip");
     await touchHelp.waitFor();
