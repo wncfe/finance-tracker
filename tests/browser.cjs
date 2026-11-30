@@ -31,6 +31,7 @@ const assert = require("node:assert/strict");
     page.on("pageerror", (e) => errors.push(e.message));
     await page.clock.setFixedTime(new Date("2026-11-27T12:00:00+05:00"));
     await page.goto("http://127.0.0.1:8001/");
+    await page.locator("#auth").waitFor({ state: "visible" });
     await page.locator("[name=login]").fill("browser-test");
     await page.locator("[name=password]").fill("browser-password-123");
     await page.locator("#register").click();
@@ -519,7 +520,17 @@ const assert = require("node:assert/strict");
       await page.locator("#quickerror").textContent(),
       /разные правила/,
     );
-    await page.locator(".quick-row [data-field=remember]").last().uncheck();
+    const conflictingRow = page.locator(".quick-row").last();
+    assert.equal(
+      await conflictingRow.locator("[data-field=category]").inputValue(),
+      "Рестораны",
+    );
+    const conflictingRule = conflictingRow.locator("[data-field=remember]");
+    assert.equal(await conflictingRule.isChecked(), true);
+    await conflictingRule.uncheck();
+    await page.waitForFunction(
+      () => document.querySelector("#quicksubmit").disabled === false,
+    );
     assert.equal(await page.locator("#quicksubmit").isEnabled(), true);
     // Unparsed fragments stay visible and block the complete batch.
     await page.locator("#quicktext").fill("2026-11-16 кофе 250, без суммы");

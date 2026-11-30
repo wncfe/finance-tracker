@@ -341,7 +341,7 @@ const assert = require("node:assert/strict");
         (e) => e.note === "Ноутбук",
       );
       const saved = await mutate({
-        type: "recategorize",
+        type: "expense_update",
         month: "2026-11",
         week: e.week,
         id: e.id,
@@ -376,7 +376,7 @@ const assert = require("node:assert/strict");
     await page.evaluate(async (id) => {
       const e = state.months["2026-11"].expenses.find((e) => e.id === id);
       await mutate({
-        type: "recategorize",
+        type: "expense_update",
         month: "2026-11",
         week: e.week,
         id,
@@ -741,11 +741,26 @@ const assert = require("node:assert/strict");
         fullPage: true,
       });
     }
-    const setFilter = async (id, value) =>
-      page.locator(`#${id}`).evaluate((el, value) => {
-        el.value = value;
+    const setFilter = async (id, value) => {
+      const control = page.locator(`#${id}`);
+      assert.equal(await control.count(), 1, `Expected one #${id} control`);
+      const isSelect = await control.evaluate(
+        (el) => el instanceof HTMLSelectElement,
+      );
+      await control.evaluate((el, selected) => {
+        if (el instanceof HTMLSelectElement) {
+          if (![...el.options].some((option) => option.value === selected))
+            throw Error("Unknown option " + selected);
+        }
+        el.value = selected;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));
       }, value);
+      await page.waitForFunction(
+        ({ id, value }) => document.getElementById(id)?.value === value,
+        { id, value },
+      );
+    };
     await setFilter("analysisMode", "custom");
     await setFilter("analysisFrom", "2026-08-01");
     await setFilter("analysisTo", "2026-11-13");
@@ -831,11 +846,16 @@ const assert = require("node:assert/strict");
       hasTouch: true,
     });
     const touchPage = await touchContext.newPage();
+    await touchPage.clock.install({ time: new Date("2026-11-13T12:00:00Z") });
     await touchPage.goto("http://127.0.0.1:8003/");
+    await touchPage.locator("#dashboard").waitFor({ state: "visible" });
     await touchPage.locator("#tab-analytics").tap();
-    await touchPage
-      .getByRole("button", { name: "О показателе «Медиана»" })
-      .tap();
+    await touchPage.locator("#panel-analytics").waitFor({ state: "visible" });
+    const touchHelpButton = touchPage.locator(
+      '#analysisMetrics [aria-label="О показателе «Медиана»"]',
+    );
+    await touchHelpButton.waitFor({ state: "visible" });
+    await touchHelpButton.tap();
     const touchHelp = touchPage.getByRole("tooltip");
     await touchHelp.waitFor();
     assert.match(await touchHelp.textContent(), /В половине дней/);
@@ -845,7 +865,7 @@ const assert = require("node:assert/strict");
     await touchHelp.waitFor({ state: "hidden" });
     await touchContext.close();
     console.log(
-      "Analytics browser passed: filters, drill-down, forecast, reports, help, future dates, keyboard, 320/390/768/1024/1440px, chart geometry/CSP, empty states and long periods. Screenshots: " +
+      "Analytics browser passed: filters, drill-down, budget pace, reports, help, future dates, keyboard, 320/390/768/1024/1440px, chart geometry/CSP, empty states and long periods. Screenshots: " +
         dir,
     );
   } catch (e) {

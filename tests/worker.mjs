@@ -329,3 +329,142 @@ assert.equal(
   "Кофейни",
 );
 console.log("Worker category isolation and merchant inheritance passed");
+
+async function register(client) {
+  const result = await api(client, "register", {
+    login: client + suffix,
+    password: "test-password-123",
+    invite: "local-test-invitation",
+  });
+  assert.equal(result[0], 200);
+  return result[1];
+}
+
+async function action(client, action) {
+  const current = (await api(client, "state"))[1];
+  return api(client, "action", { revision: current.revision, action });
+}
+
+function previousMonth(today) {
+  let [year, month] = today.slice(0, 7).split("-").map(Number);
+  if (--month === 0) {
+    month = 12;
+    year--;
+  }
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+const closeClient = "close-all-" + suffix;
+const today = (await register(closeClient)).today;
+const historicMonth = previousMonth(today);
+assert.equal(
+  (
+    await action(closeClient, {
+      type: "budget",
+      month: historicMonth,
+      amount: 300000,
+    })
+  )[0],
+  200,
+);
+let closeState = (await api(closeClient, "state"))[1];
+const closeMonth = closeState.state.months[historicMonth];
+const initialWeeks = structuredClone(closeMonth.weeks);
+const closeItems = initialWeeks.map((week, index) => ({
+  date: `${historicMonth}-${String(week.start).padStart(2, "0")}`,
+  amount: week.limit + (index >= initialWeeks.length - 2 ? 100000 : 0),
+  category: "Кофейни",
+  note: `close-week-${index}`,
+}));
+assert.equal(
+  (await action(closeClient, { type: "expenses", items: closeItems }))[0],
+  200,
+);
+for (let index = 0; index < initialWeeks.length; index++) {
+  const [closedStatus] = await action(closeClient, {
+    type: "close",
+    month: historicMonth,
+    week: index,
+    mode: "next",
+  });
+  assert.equal(closedStatus, 200, `Week ${index} must close successfully`);
+  closeState = (await api(closeClient, "state"))[1];
+  const savedMonth = closeState.state.months[historicMonth];
+  assert.equal(savedMonth.weeks[index].closed, true);
+  assert.equal(
+    savedMonth.expenses
+      .filter((expense) => expense.note === `close-week-${index}`)
+      .reduce((sum, expense) => sum + expense.amount, 0),
+    closeItems[index].amount,
+    `Week ${index} expense must survive the separate state read`,
+  );
+  if (index >= initialWeeks.length - 2)
+    assert.ok(savedMonth.weeks[index].closed, `Final week ${index} must close`);
+}
+const closedMonth = closeState.state.months[historicMonth];
+assert.ok(closedMonth.weeks.every((week) => week.closed));
+assert.equal(closedMonth.weeks.at(-2).settled, closeItems.at(-2).amount);
+assert.equal(
+  closedMonth.budget -
+    closedMonth.expenses.reduce((sum, expense) => sum + expense.amount, 0),
+  -200000,
+);
+assert.equal(closedMonth.weeks.at(-1).limit, 0);
+
+const exhaustedClient = "exhaust-" + suffix;
+await register(exhaustedClient);
+assert.equal(
+  (
+    await action(exhaustedClient, {
+      type: "budget",
+      month: historicMonth,
+      amount: 300000,
+    })
+  )[0],
+  200,
+);
+let exhaustedState = (await api(exhaustedClient, "state"))[1];
+const exhaustedMonth = exhaustedState.state.months[historicMonth];
+const firstWeek = exhaustedMonth.weeks[0];
+const excessiveAmount = exhaustedMonth.budget + 100000;
+assert.equal(
+  (
+    await action(exhaustedClient, {
+      type: "expenses",
+      items: [
+        {
+          date: `${historicMonth}-${String(firstWeek.start).padStart(2, "0")}`,
+          amount: excessiveAmount,
+          category: "Кофейни",
+          note: "drain-open-weeks",
+        },
+      ],
+    })
+  )[0],
+  200,
+);
+assert.equal(
+  (
+    await action(exhaustedClient, {
+      type: "close",
+      month: historicMonth,
+      week: 0,
+      mode: "next",
+    })
+  )[0],
+  200,
+);
+exhaustedState = (await api(exhaustedClient, "state"))[1];
+const remainingWeeks = exhaustedState.state.months[historicMonth].weeks.filter(
+  (week) => !week.closed,
+);
+assert.ok(remainingWeeks.length > 0);
+assert.ok(remainingWeeks.every((week) => week.limit >= 0));
+assert.ok(remainingWeeks.every((week) => week.limit === 0));
+assert.equal(
+  exhaustedState.state.months[historicMonth].expenses[0].amount,
+  excessiveAmount,
+);
+console.log(
+  "Worker overspending: persisted month boundary, final week closures, expense reads, and zero remaining limits passed",
+);
