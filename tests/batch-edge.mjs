@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { apply as domainApply, categories } from "../cloudflare/budget.mjs";
+import categoryData from "../web/category-data.js";
 const base = {
   date: "2026-11-02",
   amount: 1,
@@ -99,11 +100,21 @@ print(json.dumps({'results':results,'categories':budget.CATEGORIES}))`,
 );
 assert.equal(python.status, 0, python.stderr || String(python.error));
 const py = JSON.parse(python.stdout);
-assert.deepEqual(categories, py.categories);
-const frontend = fs
-  .readFileSync("web/app.js", "utf8")
-  .match(/cats = (\[[\s\S]*?\]),/)[1];
-assert.deepEqual(JSON.parse(frontend.replace(/,\s*\]/g, "]")), categories);
+assert.deepEqual(
+  py.categories,
+  categories,
+  "Python and Worker categories differ",
+);
+assert.deepEqual(
+  categoryData.baseCats,
+  categories,
+  "Browser and Worker base categories differ",
+);
+assert.match(
+  fs.readFileSync("web/app.js", "utf8"),
+  /baseCats\s*=\s*CategoryData\.baseCats/,
+  "Browser must use the shared base category catalog",
+);
 for (const [i, c] of cases.entries()) {
   const before = structuredClone(c.state);
   let result;

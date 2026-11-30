@@ -341,7 +341,7 @@ const assert = require("node:assert/strict");
         (e) => e.note === "Ноутбук",
       );
       const saved = await mutate({
-        type: "recategorize",
+        type: "expense_update",
         month: "2026-11",
         week: e.week,
         id: e.id,
@@ -376,7 +376,7 @@ const assert = require("node:assert/strict");
     await page.evaluate(async (id) => {
       const e = state.months["2026-11"].expenses.find((e) => e.id === id);
       await mutate({
-        type: "recategorize",
+        type: "expense_update",
         month: "2026-11",
         week: e.week,
         id,
@@ -741,11 +741,24 @@ const assert = require("node:assert/strict");
         fullPage: true,
       });
     }
-    const setFilter = async (id, value) =>
-      page.locator(`#${id}`).evaluate((el, value) => {
-        el.value = value;
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-      }, value);
+    const setFilter = async (id, value) => {
+      const control = page.locator(`#${id}`);
+      assert.equal(await control.count(), 1, `Expected one #${id} control`);
+      const isSelect = await control.evaluate(
+        (el) => el instanceof HTMLSelectElement,
+      );
+      if (isSelect) await control.selectOption({ value });
+      else
+        await control.evaluate((el, selected) => {
+          el.value = selected;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        }, value);
+      await page.waitForFunction(
+        ({ id, value }) => document.getElementById(id)?.value === value,
+        { id, value },
+      );
+    };
     await setFilter("analysisMode", "custom");
     await setFilter("analysisFrom", "2026-08-01");
     await setFilter("analysisTo", "2026-11-13");

@@ -28,6 +28,7 @@ const assert = require("node:assert/strict");
       viewport: { width: 390, height: 844 },
       hasTouch: true,
     });
+    await page.clock.setFixedTime(new Date("2026-11-13T12:00:00+05:00"));
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const base = "http://127.0.0.1:8006/api/";
@@ -82,9 +83,13 @@ const assert = require("node:assert/strict");
     await page.goto("http://127.0.0.1:8006/");
     await page.locator("#dashboard").waitFor({ state: "visible" });
     await page.locator("#tab-history").click();
+    await page.locator(".monthnav .picker-trigger").click();
+    await page.locator('.picker[open] [data-value="2026-11"]').click();
+    assert.equal(await page.locator("#month").inputValue(), "2026-11");
     const expenseRow = page.locator(
       `#history [data-expense-id="${expense.id}"]`,
     );
+    await expenseRow.waitFor({ state: "visible" });
     await expenseRow.press("Enter");
     const details = page.locator("#expenseDetails");
     assert.equal(await details.isVisible(), true);
@@ -253,6 +258,11 @@ const assert = require("node:assert/strict");
     assert.deepEqual(current.state.months["2026-11"].weeks, limits);
     await page.reload();
     await page.locator("#dashboard").waitFor({ state: "visible" });
+    assert.equal(
+      await page.locator("#month").inputValue(),
+      "2026-11",
+      "Reload restores the month containing the server's fixed current date",
+    );
     await page.locator("#tab-history").click();
     const historyAdd = page.locator("#historyQuickopen");
     assert.equal(await historyAdd.isVisible(), true);

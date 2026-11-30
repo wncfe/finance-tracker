@@ -519,7 +519,17 @@ const assert = require("node:assert/strict");
       await page.locator("#quickerror").textContent(),
       /разные правила/,
     );
-    await page.locator(".quick-row [data-field=remember]").last().uncheck();
+    const conflictingRow = page.locator(".quick-row").last();
+    assert.equal(
+      await conflictingRow.locator("[data-field=category]").inputValue(),
+      "Рестораны",
+    );
+    const conflictingRule = conflictingRow.locator("[data-field=remember]");
+    assert.equal(await conflictingRule.isChecked(), true);
+    await conflictingRule.uncheck();
+    await page.waitForFunction(
+      () => document.querySelector("#quicksubmit").disabled === false,
+    );
     assert.equal(await page.locator("#quicksubmit").isEnabled(), true);
     // Unparsed fragments stay visible and block the complete batch.
     await page.locator("#quicktext").fill("2026-11-16 кофе 250, без суммы");
