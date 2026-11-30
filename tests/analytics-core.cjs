@@ -171,47 +171,6 @@ for (let d = "2026-09-01"; d <= "2026-11-12"; d = A.shift(d, 1))
     category: "Кофейни",
     note: d.endsWith("01") ? "КОФЕ" : "кофе",
   });
-history.months["2026-11"].weeks = [
-  { start: 9, end: 15, days: 7, closed: false, limit: 80000 },
-];
-const f = A.forecast(history, "2026-11", 0, "2026-11-13");
-assert.equal(f.total, 70000);
-assert.equal(f.left, 10000);
-assert.equal(f.status, "forecast");
-assert.equal(f.observations, 6);
-assert.equal(f.adaptability, 4 / 7);
-
-const changingPace = structuredClone(history);
-for (const month of Object.values(changingPace.months)) {
-  for (const expense of month.expenses) {
-    if (expense.date < "2026-09-28" || expense.date === "2026-10-30")
-      expense.amount = 100000;
-    if (expense.date >= "2026-11-09") expense.amount = 20000;
-  }
-}
-assert.equal(A.forecast(changingPace, "2026-11", 0, "2026-11-09").total, 80000);
-const adapted = A.forecast(changingPace, "2026-11", 0, "2026-11-13");
-assert.equal(adapted.total, 127143);
-assert.equal(adapted.left, -47143);
-
-const shiftingSpend = structuredClone(history);
-for (const month of Object.values(shiftingSpend.months)) {
-  month.expenses = month.expenses.filter(
-    (expense) => expense.date < "2026-11-09",
-  );
-  for (const expense of month.expenses)
-    if (expense.date >= "2026-09-28") expense.amount = 0;
-}
-for (let i = 0; i < 6; i++) {
-  const date = A.shift("2026-09-28", i * 8);
-  shiftingSpend.months[date.slice(0, 7)].expenses.find(
-    (expense) => expense.date === date,
-  ).amount = 70000;
-}
-assert.equal(
-  A.forecast(shiftingSpend, "2026-11", 0, "2026-11-09").total,
-  70000,
-);
 history.months["2026-11"].expenses.push({
   id: "large",
   date: "2026-11-13",
@@ -219,26 +178,6 @@ history.months["2026-11"].expenses.push({
   category: "Кофейни",
   note: "КОФЕ",
 });
-const higher = A.forecast(history, "2026-11", 0, "2026-11-13");
-assert.ok(higher.total >= 130000);
-assert.ok(higher.left < 0);
-history.months["2026-11"].weeks[0].closed = true;
-assert.equal(A.forecast(history, "2026-11", 0, "2026-11-13").status, "actual");
-history.months["2026-11"].weeks[0].closed = false;
-const short = {
-  months: {
-    "2026-11": {
-      weeks: [{ start: 9, end: 15, limit: 10000 }],
-      expenses: [{ date: "2026-11-09", amount: 200, id: "a" }],
-    },
-  },
-};
-assert.equal(
-  A.forecast(short, "2026-11", 0, "2026-11-09").status,
-  "insufficient",
-);
-assert.equal(A.forecast(short, "2026-11", 0, "2026-11-11").total, 700);
-assert.equal(A.forecast(short, "2026-11", 0, "2026-11-08"), null);
 const groups = A.habits(
   A.index(history),
   { from: "2026-09-01", to: "2026-10-31" },
@@ -273,7 +212,7 @@ assert.equal(
   "analytics must not mutate facts",
 );
 console.log(
-  "Analytics core: periods, zeros, midnight, forecast, habits, anomalies, overlap and reports passed",
+  "Analytics core: periods, zeros, midnight, smart budget, habits, anomalies, overlap and reports passed",
 );
 
 require("../web/merchants.js");

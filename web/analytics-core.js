@@ -237,87 +237,6 @@
       }))
       .sort((a, b) => b.total - a.total);
   }
-  function forecast(source, month, week, today) {
-    const m = source.months?.[month];
-    if (!m) return null;
-    const w = m.weeks[week],
-      p = {
-        from: month + "-" + String(w.start).padStart(2, "0"),
-        to: month + "-" + String(w.end).padStart(2, "0"),
-      };
-    const data = index(source);
-    if (w.closed || p.to < today) {
-      const actual = summarize(data, p).total;
-      return { status: "actual", total: actual, left: w.limit - actual };
-    }
-    if (p.from > today) return null;
-    const actual = summarize(data, { from: p.from, to: today }).total;
-    const completed = daily(
-      data,
-      { from: p.from, to: shift(today, -1) },
-      today,
-    ).filter((d) => data.first && d.date >= data.first);
-    const completedDays = completed.length,
-      spent = completed.reduce((sum, d) => sum + d.amount, 0);
-    const historyWeeks = 6,
-      periodDays = length(p),
-      overlapWeeks = Math.ceil(periodDays / 7) - 1;
-    const history = daily(
-      data,
-      {
-        from: shift(p.from, -7 * (historyWeeks + overlapWeeks)),
-        to: shift(p.from, -1),
-      },
-      today,
-    );
-    const elapsed = length({ from: p.from, to: shift(today, -1) }),
-      remaining = length({ from: today, to: p.to });
-    const sum = (days) => days.reduce((total, d) => total + d.amount, 0);
-    const samples = [];
-    for (let offset = 0; offset + periodDays <= history.length; offset += 7) {
-      if (!data.first || history[offset].date < data.first) continue;
-      samples.push({
-        elapsed: sum(history.slice(offset, offset + elapsed)),
-        remaining: sum(
-          history.slice(offset + elapsed, offset + elapsed + remaining),
-        ),
-        future: sum(
-          history.slice(offset + elapsed + 1, offset + elapsed + remaining),
-        ),
-      });
-    }
-    const enough = samples.length >= 4;
-    if (!enough && completedDays < 2)
-      return { status: "insufficient", observations: samples.length };
-    const adaptability = enough ? completedDays / (completedDays + 3) : 1;
-    const median = (part) =>
-      quantile(
-        samples.map((sample) => sample[part]),
-        0.5,
-      );
-    const paceAdjustment = completedDays
-      ? (spent - (enough ? median("elapsed") : 0)) / completedDays
-      : 0;
-    const estimate = (part, days) =>
-      (enough ? median(part) : 0) + adaptability * paceAdjustment * days;
-    const total = Math.round(
-      Math.max(
-        spent + estimate("remaining", remaining),
-        actual + Math.max(0, estimate("future", remaining - 1)),
-      ),
-    );
-    return {
-      status: "forecast",
-      total,
-      left: w.limit - total,
-      method: enough
-        ? "Медиана расходов за сопоставимые дни прошлых недель"
-        : "Темп завершённых дней недели",
-      observations: samples.length,
-      completedDays,
-      adaptability,
-    };
-  }
   function smartBudget(source, period, today) {
     const remainingDays = daily(source, period, today).filter(
         (d) => d.date >= today && d.date <= period.to,
@@ -662,7 +581,6 @@
     normalize,
     habitKey,
     habits,
-    forecast,
     smartBudget,
     thresholds,
     deviation,

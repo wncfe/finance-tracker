@@ -24,51 +24,10 @@
 .merchant-list-item small {
   color: var(--muted);
 }
-#categoryChart svg {
-  display: block;
-  width: min(100%, 270px);
-  margin: auto;
-}
-.chart-enter {
-  animation: chart-reveal 480ms cubic-bezier(0.22, 0.7, 0.3, 1) both;
-  transform-origin: center;
-}
-#categoryChart circle {
-  transition:
-    opacity 380ms ease,
-    filter 380ms ease,
-    stroke-width 380ms ease;
-}
-#categoryChart .chart-segment {
-  cursor: pointer;
-}
-#categoryChart .chart-segment.is-selected {
-  stroke-width: 22px;
-  filter: brightness(1.05) drop-shadow(0 2px 3px #203d3518);
-}
 .chart-legend {
   transition: background-color 250ms ease;
 }
-#categoryChart circle:hover {
-  filter: brightness(1.12);
-}
-@keyframes chart-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.95) rotate(-5deg);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1) rotate(0);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .chart-enter {
-    animation: none;
-  }
-  #categoryChart circle {
-    transition: none;
-  }
   .chart-legend {
     transition: none;
   }
@@ -1671,17 +1630,6 @@ details form {
   display: block;
   color: var(--muted);
   line-height: 1.5;
-}
-.forecast {
-  display: block;
-  margin-top: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.forecast small {
-  display: block;
-  color: var(--muted);
-  margin-top: 6px;
 }
 #reportDialog {
   width: min(760px, calc(100vw - 24px));
