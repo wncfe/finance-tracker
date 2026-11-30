@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#183f36" />
     <title>По неделям — финансы</title>
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/stories.css" />
     <script defer src="/api-client.js"></script>
     <script defer src="/expense-history.js"></script>
     <script defer src="/expense-parser.js"></script>
@@ -17,6 +18,8 @@
     <script defer src="/analytics-core.js"></script>
     <script defer src="/merchants.js"></script>
     <script defer src="/history-view.js"></script>
+    <script defer src="/stories-core.js"></script>
+    <script defer src="/stories-view.js"></script>
     <script defer src="/app.js"></script>
     <script defer src="/merchant-ui.js"></script>
     <script defer src="/category-ui.js"></script>
@@ -118,6 +121,10 @@
       <div class="layout">
         <section>
           <section id="panel-overview" data-nav-panel="overview">
+            <section id="storyShelf" class="story-shelf" hidden aria-labelledby="storyShelfTitle">
+              <div class="story-heading"><h2 id="storyShelfTitle">Для тебя</h2><button id="storyAll" type="button">Все истории ↗</button></div>
+              <div class="story-feed" id="storyFeed"></div>
+            </section>
             <div class="budget-cards">
               <article class="budget-card month-budget">
                 <div class="budget-card-heading">
@@ -525,6 +532,22 @@
         ></div>
       </section>
     </main>
+    <dialog id="storyArchive" aria-labelledby="storyArchiveTitle">
+      <div class="dialoghead"><h2 id="storyArchiveTitle">Все истории</h2><button type="button" aria-label="Закрыть архив" data-close="storyArchive">✕</button></div>
+      <div id="storyArchiveList"></div>
+      <details class="story-stats"><summary>Статистика на устройстве</summary><p id="storyStats"></p></details>
+    </dialog>
+    <dialog id="storyViewer" aria-labelledby="storyTitle">
+      <div class="story-reader">
+        <div id="storyProgress" class="story-progress"></div>
+        <div class="story-toolbar"><span id="storyEdition"></span><button id="storyClose" type="button" aria-label="Закрыть историю" autofocus>✕</button></div>
+        <div id="storyCanvas" class="story-canvas" aria-live="polite"></div>
+        <div class="story-footer">
+          <details id="storyExplanation"><summary>Как рассчитано</summary><p id="storyMethod"></p><button type="button" id="storyFlag">Отметить неточность</button></details>
+          <div class="story-controls"><button id="storySource" type="button">Посмотреть операции</button><button id="storyPrev" type="button" aria-label="Предыдущий слайд">←</button><button id="storyNext" type="button" aria-label="Следующий слайд">→</button></div>
+        </div>
+      </div>
+    </dialog>
     <dialog id="historyRemainderDialog" aria-labelledby="historyRemainderTitle">
       <div class="dialoghead">
         <h2 id="historyRemainderTitle">Остальные категории</h2>

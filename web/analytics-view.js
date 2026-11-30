@@ -778,6 +778,7 @@
     renderDetail();
     $("analysisDetails").showModal();
   }
+  window.showFinanceOperations = showOperations;
   function renderDetail() {
     if (!detail) return;
     const expenses = source().expenses.filter((e) => detail.ids.has(e.id));

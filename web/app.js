@@ -76,6 +76,7 @@ const esc = (s) =>
         c
       ],
   );
+let storyTimeZone = "Asia/Yekaterinburg";
 let serverToday = ExpenseAnalytics.todayAt();
 const todayDate = () => serverToday;
 let selected = serverToday.slice(0, 7),
@@ -113,9 +114,11 @@ async function api(path, data) {
     body: data ? JSON.stringify(data) : undefined,
   });
   const result = await r.json();
+  if (result.timeZone) storyTimeZone = result.timeZone;
   if (result.today) serverToday = result.today;
   if (!r.ok) {
     if (r.status === 401) {
+      StoriesView.reset();
       $("sessionLoading").hidden = true;
       $("auth").hidden = false;
       $("dashboard").hidden = true;
@@ -309,6 +312,7 @@ function render() {
       </button>`;
     })
     .join("");
+  StoriesView.render(budgetSource);
   ExpenseHistoryView.render();
 }
 const weekdays = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
@@ -549,6 +553,7 @@ async function refreshToday() {
   const before = todayDate();
   try {
     await api("config");
+    StoriesView.render();
     if (before !== todayDate()) {
       render();
       document.dispatchEvent(new Event("finance-date-change"));
