@@ -747,13 +747,15 @@ const assert = require("node:assert/strict");
       const isSelect = await control.evaluate(
         (el) => el instanceof HTMLSelectElement,
       );
-      if (isSelect) await control.selectOption({ value });
-      else
-        await control.evaluate((el, selected) => {
-          el.value = selected;
-          el.dispatchEvent(new Event("input", { bubbles: true }));
-          el.dispatchEvent(new Event("change", { bubbles: true }));
-        }, value);
+      await control.evaluate((el, selected) => {
+        if (el instanceof HTMLSelectElement) {
+          if (![...el.options].some((option) => option.value === selected))
+            throw Error("Unknown option " + selected);
+        }
+        el.value = selected;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, value);
       await page.waitForFunction(
         ({ id, value }) => document.getElementById(id)?.value === value,
         { id, value },
