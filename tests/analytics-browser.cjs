@@ -848,6 +848,12 @@ const assert = require("node:assert/strict");
     const touchPage = await touchContext.newPage(),
       touchErrors = [];
     touchPage.on("pageerror", (e) => touchErrors.push(e.message));
+    await touchPage.addInitScript(() => {
+      window.navigationEvents = 0;
+      document.addEventListener("finance-navigation", () => {
+        window.navigationEvents += 1;
+      });
+    });
     await touchPage.goto("http://127.0.0.1:8003/");
     await touchPage.locator("#dashboard").waitFor({ state: "visible" });
     await touchPage.locator("#tab-analytics").tap();
@@ -859,7 +865,13 @@ const assert = require("node:assert/strict");
     assert.equal(
       await touchHelpButton.count(),
       1,
-      "Touch analytics metrics missing; errors=" +
+      "Touch analytics metrics missing; events=" +
+        (await touchPage.evaluate(() => window.navigationEvents)) +
+        "; view=" +
+        (await touchPage.locator("#dashboard").getAttribute("data-view")) +
+        "; panelHidden=" +
+        (await touchPage.locator("#panel-analytics").evaluate((el) => el.hidden)) +
+        "; errors=" +
         JSON.stringify(touchErrors) +
         "; markup=" +
         touchMetrics,
