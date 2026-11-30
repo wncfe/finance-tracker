@@ -845,14 +845,26 @@ const assert = require("node:assert/strict");
       isMobile: true,
       hasTouch: true,
     });
-    const touchPage = await touchContext.newPage();
+    const touchPage = await touchContext.newPage(),
+      touchErrors = [];
+    touchPage.on("pageerror", (e) => touchErrors.push(e.message));
     await touchPage.goto("http://127.0.0.1:8003/");
     await touchPage.locator("#dashboard").waitFor({ state: "visible" });
     await touchPage.locator("#tab-analytics").tap();
     await touchPage.locator("#panel-analytics").waitFor({ state: "visible" });
-    await touchPage
-      .getByRole("button", { name: "О показателе «Медиана»" })
-      .tap();
+    const touchHelpButton = touchPage.locator(
+        '#analysisMetrics [aria-label="О показателе «Медиана»"]',
+      ),
+      touchMetrics = await touchPage.locator("#analysisMetrics").innerHTML();
+    assert.equal(
+      await touchHelpButton.count(),
+      1,
+      "Touch analytics metrics missing; errors=" +
+        JSON.stringify(touchErrors) +
+        "; markup=" +
+        touchMetrics,
+    );
+    await touchHelpButton.tap();
     const touchHelp = touchPage.getByRole("tooltip");
     await touchHelp.waitFor();
     assert.match(await touchHelp.textContent(), /В половине дней/);
