@@ -309,6 +309,13 @@ const path = require("node:path");
       "",
     );
     assert.match(largestCaption, /8000.*10000.*2000.*2100.*100/);
+    assert.match(
+      (await page.locator(".story-value").innerText()).replace(
+        /[\s\u00a0\u202f]/g,
+        "",
+      ),
+      /2000/,
+    );
     const purchaseSources = page.locator("#storySourceOptions button");
     assert.equal(await purchaseSources.count(), 4);
     await purchaseSources.nth(0).click();
@@ -318,6 +325,9 @@ const path = require("node:path");
     assert.equal(await page.locator("#analysisDetails .entry").count(), 9);
     await page.keyboard.press("Escape");
     await purchaseSources.nth(2).click();
+    assert.equal(await page.locator("#analysisDetails .entry").count(), 1);
+    await page.keyboard.press("Escape");
+    await purchaseSources.nth(3).click();
     assert.equal(await page.locator("#analysisDetails .entry").count(), 1);
     await page.keyboard.press("Escape");
     assert.deepEqual(errors, []);

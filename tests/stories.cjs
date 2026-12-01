@@ -276,6 +276,7 @@ const a03Pack = S.build(a03, "2026-11-09").packs.find(
 const a03Slide = a03Pack.slides.find((item) => item.fingerprint);
 assert.match(compact(a03Pack.preview), /2000/);
 assert.match(compact(a03Slide.caption), /8000.*10000.*2000.*1800.*200/);
+assert.match(compact(a03Slide.value), /2000/);
 assert.equal(a03Slide.sources.length, 4);
 assert.deepEqual(
   a03Slide.sources
@@ -317,6 +318,7 @@ assert.match(
   compact(oppositeLargestSlide.caption),
   /8000.*10000.*2000.*2100.*100/,
 );
+assert.match(compact(oppositeLargestSlide.value), /2000/);
 
 // A04 — opposing category contributions, zero net change, and a new category.
 function categoryFixture(previous, current) {

@@ -694,7 +694,7 @@
                 " — " +
                 money(after.amount) +
                 ".",
-              value: () => signedMoney(deltaRest),
+              value: () => signedMoney(deltaTotal),
               method: () =>
                 periodMethod +
                 " Отдельно вычли по одной крупнейшей записи из каждого окна; это не говорит о назначении платежа.",
