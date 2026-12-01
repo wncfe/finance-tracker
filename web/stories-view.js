@@ -28,6 +28,7 @@ const StoriesView = (() => {
     cachedState,
     day = "",
     suppressed = 0,
+    deferred = 0,
     currentId = "",
     position = 0,
     origin,
@@ -119,7 +120,7 @@ const StoriesView = (() => {
       .join("");
     const stats = Object.values(views);
     byId("storyStats").textContent =
-      `Открыто выпусков: ${stats.filter((v) => v.opens).length} из ${packs.length}. Досмотрено: ${stats.filter((v) => v.complete).length}. Повторных открытий: ${stats.reduce((n, v) => n + Math.max(0, (v.opens || 0) - 1), 0)}. Переходов к операциям: ${stats.reduce((n, v) => n + (v.clicks || 0), 0)}. Подавлено повторов: ${suppressed}. Слайдов с отмеченной неточностью: ${stats.reduce((n, v) => n + (v.flags || []).length, 0)}.`;
+      `Открыто выпусков: ${stats.filter((v) => v.opens).length} из ${packs.length}. Досмотрено: ${stats.filter((v) => v.complete).length}. Повторных открытий: ${stats.reduce((n, v) => n + Math.max(0, (v.opens || 0) - 1), 0)}. Переходов к операциям: ${stats.reduce((n, v) => n + (v.clicks || 0), 0)}. Подавлено повторов: ${suppressed}. Отложено по ритму: ${deferred}. Слайдов с отмеченной неточностью: ${stats.reduce((n, v) => n + (v.flags || []).length, 0)}.`;
   }
   function visual(s) {
     if (s.days) {
@@ -273,7 +274,7 @@ const StoriesView = (() => {
           ? pack().slides[position].key
           : views[currentId]?.slideKey;
     owner = accountLogin;
-    ({ packs, suppressed } = S.build(state, cutoff, index));
+    ({ packs, suppressed, deferred } = S.build(state, cutoff, index));
     cachedState = state;
     day = cutoff;
     views = Object.fromEntries(
@@ -370,12 +371,14 @@ const StoriesView = (() => {
     }
   };
   function openSource(source) {
+    const categories = source.categories ? new Set(source.categories) : null;
     const rows = A.operations(
       A.index(state),
       source.period,
       source.category || "",
     ).filter(
       (e) =>
+        (!categories || categories.has(e.category || "Без категории")) &&
         (!source.expenseId || e.id === source.expenseId) &&
         (!source.expenseIds || source.expenseIds.includes(e.id)) &&
         (!source.merchantId || e.merchantId === source.merchantId),

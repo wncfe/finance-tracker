@@ -113,24 +113,31 @@
       { category: top.category, share: top.amount / summary.total },
     );
   }
-  function merchantSlide(source, p) {
+  function merchantStats(source, p) {
     const groups = new Map();
     for (const e of A.operations(source, p)) {
       if (!e.merchantId || !e.merchantName) continue;
       const g = groups.get(e.merchantId) || {
         name: e.merchantName,
         count: 0,
+        total: 0,
+        dates: new Set(),
         id: e.merchantId,
       };
       g.count++;
+      g.total += e.amount;
+      g.dates.add(e.date);
       groups.set(g.id, g);
     }
-    const ranked = [...groups.values()].sort(
+    return [...groups.values()].sort(
       (a, b) =>
         b.count - a.count ||
-        a.name.localeCompare(b.name, "ru") ||
+        b.total - a.total ||
         a.id.localeCompare(b.id),
     );
+  }
+  function merchantSlide(source, p) {
+    const ranked = merchantStats(source, p);
     if (!ranked.length || ranked[0].count < 3) return null;
     return slide(
       "ranking",
@@ -173,6 +180,32 @@
     if (matched.length <= 100) item.expenseIds = matched.map((e) => e.id);
     return item;
   }
+  function evidenceKeyFromIds(ids) {
+    const unique = [...new Set(ids.filter((id) => id != null).map(String))].sort();
+    return unique.length ? JSON.stringify(unique) : null;
+  }
+  function evidenceKeyFromItems(items) {
+    return evidenceKeyFromIds(
+      items.flatMap((item) => item.expenseIds || []),
+    );
+  }
+  function fractionDifferenceAtLeast(
+    aNumerator,
+    aDenominator,
+    bNumerator,
+    bDenominator,
+    percent,
+  ) {
+    if (!aDenominator || !bDenominator) return false;
+    const difference =
+        BigInt(aNumerator) * BigInt(bDenominator) -
+        BigInt(bNumerator) * BigInt(aDenominator),
+      absolute = difference < 0n ? -difference : difference;
+    return (
+      absolute * 100n >=
+      BigInt(aDenominator) * BigInt(bDenominator) * BigInt(percent)
+    );
+  }
   function comparisonKey(current, previous) {
     return JSON.stringify([
       previous.from,
@@ -194,16 +227,16 @@
       metrics: data.metrics,
       quality: data.quality || "eligible",
       evidence: data.evidence,
+      evidenceKey:
+        data.evidenceKey ||
+        evidenceKeyFromIds(data.evidenceIds || []) ||
+        evidenceKeyFromItems(data.evidence || []),
       fingerprint: fingerprint(
         data.kind,
         String(data.entityKey),
         data.direction,
       ),
       comparisonKey: comparisonKey(data.period, data.baseline),
-      headline: data.headline,
-      summary: data.summary,
-      value: data.value,
-      method: data.method,
       category: data.category,
       leading: data.leading,
       counterpart: data.counterpart,
@@ -213,7 +246,22 @@
       previousTotal: data.previousTotal,
       currentCount: data.currentCount,
       previousCount: data.previousCount,
+      opposites: data.opposites || [],
     };
+    for (const field of ["headline", "summary", "value", "method"]) {
+      let rendered = false,
+        value;
+      Object.defineProperty(item, field, {
+        enumerable: true,
+        get() {
+          if (!rendered) {
+            value = typeof data[field] === "function" ? data[field]() : data[field];
+            rendered = true;
+          }
+          return value;
+        },
+      });
+    }
     return item;
   }
   function frequencyBreakdown(previousRows, currentRows, category, delta) {
@@ -237,17 +285,31 @@
       };
     const a0 = s0 / n0,
       a1 = s1 / n1,
-      countEffect = Math.round((n1 - n0) * a0),
+      countEffectNumerator = BigInt(n1 - n0) * BigInt(s0),
+      averageEffectNumerator = BigInt(delta) * BigInt(n0) - countEffectNumerator,
+      countEffect = Math.round(Number(countEffectNumerator) / n0),
       averageEffect = delta - countEffect,
-      denominator = Math.abs(countEffect) + Math.abs(averageEffect),
+      denominator =
+        (countEffectNumerator < 0n ? -countEffectNumerator : countEffectNumerator) +
+        (averageEffectNumerator < 0n
+          ? -averageEffectNumerator
+          : averageEffectNumerator),
+      sameDirection = (value) =>
+        value > 0n ? delta > 0 : value < 0n ? delta < 0 : false,
       dominant =
-        denominator > 0 &&
-        sign(countEffect) === sign(delta) &&
-        Math.abs(countEffect) >= denominator * 0.7
+        denominator > 0n &&
+        sameDirection(countEffectNumerator) &&
+        (countEffectNumerator < 0n ? -countEffectNumerator : countEffectNumerator) *
+          10n >=
+          denominator * 7n
           ? "frequency"
-          : denominator > 0 &&
-              sign(averageEffect) === sign(delta) &&
-              Math.abs(averageEffect) >= denominator * 0.7
+          : denominator > 0n &&
+              sameDirection(averageEffectNumerator) &&
+              (averageEffectNumerator < 0n
+                ? -averageEffectNumerator
+                : averageEffectNumerator) *
+                10n >=
+                denominator * 7n
             ? "average"
             : "mixed";
     return {
@@ -348,18 +410,19 @@
             evidence("previous", previous, "", previousRows),
             evidence("current", current, "", currentRows),
           ],
-          headline:
+          evidenceIds: [...previousRows, ...currentRows].map((e) => e.id),
+          headline: () =>
             "Всего записано на " +
             money(Math.abs(deltaTotal)) +
             (deltaTotal > 0 ? " больше" : " меньше"),
-          summary:
+          summary: () =>
             "Полная сумма периода " +
             signedMoney(deltaTotal) +
             (rate == null
               ? "; в прошлом окне не было записанных расходов, поэтому процент не рассчитывается."
               : " (" + pct(Math.abs(rate)) + " от прошлой суммы)."),
-          value: signedMoney(deltaTotal),
-          method: periodMethod,
+          value: () => signedMoney(deltaTotal),
+          method: () => periodMethod,
           currentTotal,
           previousTotal,
           currentCount: currentRows.length,
@@ -367,7 +430,7 @@
         }),
       );
     }
-    const increasing = changes
+      const increasing = changes
         .filter((row) => row.delta >= 50000)
         .sort(
           (a, b) =>
@@ -402,7 +465,14 @@
             evidence("previous", previous, counterpart.category, previousRows),
             evidence("current", current, counterpart.category, currentRows),
           ],
-          headline:
+          evidenceIds: [...previousRows, ...currentRows]
+            .filter(
+              (e) =>
+                categoryOf(e) === leading.category ||
+                categoryOf(e) === counterpart.category,
+            )
+            .map((e) => e.id),
+          headline: () =>
             "Сумма та же: " +
             leading.category +
             " " +
@@ -411,7 +481,7 @@
             counterpart.category +
             " " +
             signedMoney(counterpart.delta),
-          summary:
+          summary: () =>
             leading.category +
             " " +
             signedMoney(leading.delta) +
@@ -422,9 +492,9 @@
             ". Всего " +
             signedMoney(deltaTotal) +
             ".",
-          value:
+          value: () =>
             signedMoney(leading.delta) + " · " + signedMoney(counterpart.delta),
-          method: periodMethod,
+          method: () => periodMethod,
           leading,
           counterpart,
           currentTotal,
@@ -457,14 +527,19 @@
         const opposites = changes
           .filter(
             (candidate) =>
-              Math.sign(candidate.delta) === -Math.sign(deltaTotal) &&
-              Math.abs(candidate.delta) >= 50000,
+              candidate.delta !== 0 &&
+              Math.sign(candidate.delta) === -Math.sign(deltaTotal),
           )
           .sort(
             (a, b) =>
               Math.abs(b.delta) - Math.abs(a.delta) ||
               a.category.localeCompare(b.category, "ru"),
           );
+        const offsetTotal = opposites.reduce((sum, item) => sum + item.delta, 0),
+          offsetEvidence = opposites.flatMap((item) => [
+            evidence("previous-offset", previous, item.category, previousRows),
+            evidence("current-offset", current, item.category, currentRows),
+          ]);
         const rate = previousTotal > 0 ? deltaTotal / previousTotal : null;
         const share = row.delta / deltaTotal;
         const categoryDirection = row.delta > 0 ? "выросли" : "снизились";
@@ -487,6 +562,7 @@
               categoryCurrent: row.after,
               categoryDelta: row.delta,
               contributionShare: share,
+              offsetTotal,
               rate,
               currentDays: currentDays.length,
               previousDays: previousDays.length,
@@ -494,15 +570,23 @@
             evidence: [
               evidence("previous", previous, row.category, previousRows),
               evidence("current", current, row.category, currentRows),
+              ...offsetEvidence,
             ],
-            headline:
+            evidenceIds: [...previousRows, ...currentRows]
+              .filter((e) =>
+                [row.category, ...opposites.map((item) => item.category)].includes(
+                  categoryOf(e),
+                ),
+              )
+              .map((e) => e.id),
+            headline: () =>
               "Расходы на «" +
               row.category +
               "» " +
               categoryDirection +
               " на " +
               money(Math.abs(row.delta)),
-            summary:
+            summary: () =>
               "В категории " +
               signedMoney(row.delta) +
               " (" +
@@ -513,7 +597,9 @@
                 ? ". Процент к прошлому периоду не рассчитывается."
                 : " (" + pct(Math.abs(rate)) + " к прошлому периоду).") +
               (opposites.length
-                ? " Встречный вклад: " +
+                ? " Совокупный встречный вклад: " +
+                  signedMoney(offsetTotal) +
+                  ". В частности: " +
                   opposites
                     .slice(0, 2)
                     .map(
@@ -523,12 +609,13 @@
                   "."
                 : "") +
               detail,
-            value: signedMoney(row.delta),
-            method: periodMethod,
+            value: () => signedMoney(row.delta),
+            method: () => periodMethod,
             category: row.category,
             leading: row,
             counterpart: opposites[0] || null,
             frequency,
+            opposites,
             currentTotal,
             previousTotal,
             currentCount: currentRows.length,
@@ -578,12 +665,25 @@
                 evidence("previous", previous, "", [before]),
                 evidence("current", current, "", [after]),
               ],
-              headline:
-                "Без крупнейших покупок разница " + signedMoney(deltaRest),
-              summary:
-                "Без крупнейшей покупки в каждом " +
+              evidenceIds: [before.id, after.id],
+              headline: () =>
+                "Расходы " +
+                (deltaTotal > 0 ? "выросли на " : "снизились на ") +
+                money(Math.abs(deltaTotal)) +
+                "; крупные покупки внесли " +
+                signedMoney(deltaMax),
+              summary: () =>
+                "Всего записано: " +
+                money(previousTotal) +
+                " → " +
+                money(currentTotal) +
+                " (" +
+                signedMoney(deltaTotal) +
+                "). Крупнейшая запись изменилась на " +
+                signedMoney(deltaMax) +
+                ". После исключения по одной крупнейшей записи из каждого " +
                 (mode === "month" ? "месяце" : "периоде") +
-                " разница " +
+                " остаток изменения составляет " +
                 signedMoney(deltaRest) +
                 ". " +
                 labelOf(before) +
@@ -594,8 +694,8 @@
                 " — " +
                 money(after.amount) +
                 ".",
-              value: signedMoney(deltaRest),
-              method:
+              value: () => signedMoney(deltaRest),
+              method: () =>
                 periodMethod +
                 " Отдельно вычли по одной крупнейшей записи из каждого окна; это не говорит о назначении платежа.",
               largest: { before, after },
@@ -663,19 +763,36 @@
   function insightSources(item, mode) {
     const currentLabel = mode === "month" ? "Этот месяц" : "Эта неделя",
       previousLabel = mode === "month" ? "Прошлый месяц" : "Прошлая неделя";
-    if (item.kind === "category-change")
-      return [
+    if (item.kind === "category-change") {
+      const sources = [
         sourceOption(currentLabel, item.period, { category: item.category }),
         sourceOption(previousLabel, item.baseline, {
           category: item.category,
         }),
       ];
+      const offsetCategories = item.opposites.map((entry) => entry.category);
+      if (offsetCategories.length) {
+        sources.push(
+          sourceOption(currentLabel + " · встречные категории", item.period, {
+            categories: offsetCategories,
+          }),
+          sourceOption(previousLabel + " · встречные категории", item.baseline, {
+            categories: offsetCategories,
+          }),
+        );
+      }
+      return sources;
+    }
     if (item.kind === "largest-purchase")
       return [
+        sourceOption(currentLabel, item.period),
+        sourceOption(previousLabel, item.baseline),
         sourceOption(currentLabel, item.period, {
+          label: currentLabel + " · крупнейшая запись",
           expenseId: item.largest.after.id,
         }),
         sourceOption(previousLabel, item.baseline, {
+          label: previousLabel + " · крупнейшая запись",
           expenseId: item.largest.before.id,
         }),
       ];
@@ -1060,13 +1177,15 @@
       period,
       slides: limited,
       primaryFingerprint: primary?.fingerprint || null,
-      primaryEvidenceKey: primary?.comparisonKey || null,
+      primaryEvidenceKey:
+        primary?.evidenceKey || primary?.comparisonKey || null,
     };
     if (primary) {
       claims.push({
         published,
         fingerprint: primary.fingerprint,
         comparisonKey: primary.comparisonKey,
+        evidenceKey: primary.evidenceKey,
         type: mode,
       });
       diagnostics.push({
@@ -1093,11 +1212,7 @@
     return pack;
   }
   function candidateFromInsight(item, mode) {
-    const detail =
-        item.kind === "category-change"
-          ? [insightSlide(item, mode), frequencySlide(item, mode)]
-          : [insightSlide(item, mode)],
-      effect =
+    const effect =
         item.kind === "category-change"
           ? Math.abs(item.metrics.categoryDelta)
           : Math.abs(item.metrics.deltaTotal || 0);
@@ -1111,7 +1226,11 @@
       stableKey: item.entityKey,
       metric: null,
       persistentType: "",
-      slides: detail,
+      evidenceKey: item.evidenceKey,
+      render: () =>
+        item.kind === "category-change"
+          ? [insightSlide(item, mode), frequencySlide(item, mode)]
+          : [insightSlide(item, mode)],
     };
   }
   function dailyCandidates(state, index, day) {
@@ -1123,12 +1242,13 @@
     const currentMonth = monthKey(day),
       monthStart = currentMonth + "-01",
       monthEnd = A.range("month", day).to,
-      monthPeriod = { from: monthStart, to: end },
+      monthPeriod = {
+        from: monthStart,
+        to: end >= monthStart ? end : monthStart,
+      },
       budget = state.months[currentMonth]?.budget,
       remaining =
-        end >= monthStart && day <= monthEnd
-          ? A.length({ from: day, to: monthEnd })
-          : 0,
+        day <= monthEnd ? A.length({ from: day, to: monthEnd }) : 0,
       recent28 = { from: A.shift(end, -27), to: end },
       continuous28 = Array.from({ length: 28 }, (_, i) =>
         A.shift(recent28.from, i),
@@ -1138,8 +1258,7 @@
       remaining > 0 &&
       continuous28 &&
       covered(state, index.first, recent28, day) &&
-      end >= monthStart &&
-      covered(state, index.first, monthPeriod, day)
+      (end < monthStart || covered(state, index.first, monthPeriod, day))
     ) {
       const sample = A.daily(source, recent28, end).map((d) => d.amount),
         total = A.summarize(source, monthPeriod).total,
@@ -1149,7 +1268,7 @@
       if (medianBalance < 0) {
         const low = balance(0.75),
           high = balance(0.25),
-          insight = slide(
+          render = () => [slide(
             "forecast",
             "По текущему темпу план будет превышен",
             money(low) + " … " + money(high),
@@ -1168,7 +1287,7 @@
               key: "forecast-" + monthKey(end) + "-" + day,
               sources: [sourceOption("Расходы этого месяца", monthPeriod)],
             },
-          );
+          )];
         candidates.push({
           kind: "risk",
           fingerprint: fingerprint("risk", "monthly-budget", "down"),
@@ -1179,7 +1298,12 @@
           stableKey: "monthly-budget",
           metric: medianBalance,
           persistentType: "",
-          slides: [insight],
+          evidenceKey: evidenceKeyFromIds(
+            source.expenses
+              .filter((e) => e.date >= recent28.from && e.date <= recent28.to)
+              .map((e) => e.id),
+          ),
+          render,
         });
       }
     }
@@ -1201,7 +1325,7 @@
           sample.length >= 14 &&
           total - median > Math.max(50000, 3 * mad, median * 0.5)
         ) {
-          const item = slide(
+          const render = () => [slide(
             "comparison",
             "День с необычно высокой суммой записей",
             money(total),
@@ -1225,7 +1349,7 @@
                 sourceOption("Базовый период", baseline),
               ],
             },
-          );
+          )];
           candidates.push({
             kind: "spike",
             fingerprint: fingerprint("spike", "daily-total", "up"),
@@ -1236,7 +1360,12 @@
             stableKey: "daily-total",
             metric: total,
             persistentType: "",
-            slides: [item],
+            evidenceKey: evidenceKeyFromIds(
+              source.expenses
+                .filter((e) => e.date >= baseline.from && e.date <= end)
+                .map((e) => e.id),
+            ),
+            render,
           });
         }
       }
@@ -1256,7 +1385,7 @@
       const categories = comparison.insights.filter(
         (item) => item.kind === "category-change",
       );
-      for (const item of sortedWrappedInsights(categories).slice(0, 3))
+      for (const item of sortedWrappedInsights(categories))
         candidates.push(candidateFromInsight(item, "week"));
     }
     const currentCalendarWeek = A.range("week", end),
@@ -1301,7 +1430,7 @@
             "Воскресенье",
           ];
           const leader = leaders[0],
-            insight = slide(
+            render = () => [slide(
               "bars",
               names[leader.weekday] + " — суммы выше обычного",
               names[leader.weekday],
@@ -1325,7 +1454,7 @@
                 key: "weekday-" + leader.weekday + "-" + day,
                 sources: [sourceOption("Эти восемь недель", lastCompleteWeek)],
               },
-            );
+            )];
           candidates.push({
             kind: "weekday",
             fingerprint: fingerprint("weekday", String(leader.weekday), "up"),
@@ -1339,7 +1468,16 @@
             stableKey: String(leader.weekday),
             metric: null,
             persistentType: "",
-            slides: [insight],
+            evidenceKey: evidenceKeyFromIds(
+              source.expenses
+                .filter(
+                  (e) =>
+                    e.date >= lastCompleteWeek.from &&
+                    e.date <= lastCompleteWeek.to,
+                )
+                .map((e) => e.id),
+            ),
+            render,
           });
         }
       }
@@ -1370,26 +1508,37 @@
         const shareChanges = cats
           .map((category) => {
             const previousShare = (beforeCats.get(category) || 0) / beforeTotal,
-              currentShare = (currentCats.get(category) || 0) / currentTotal;
+              previousAmount = beforeCats.get(category) || 0,
+              currentAmount = currentCats.get(category) || 0,
+              currentShare = currentAmount / currentTotal;
             return {
               category,
               previousShare,
               currentShare,
+              previousAmount,
+              currentAmount,
               delta: currentShare - previousShare,
-              amount: currentCats.get(category) || 0,
+              amount: currentAmount,
             };
           })
           .filter(
-            (item) => Math.abs(item.delta) >= 0.05 && item.amount >= 50000,
+            (item) =>
+              fractionDifferenceAtLeast(
+                item.currentAmount,
+                currentTotal,
+                item.previousAmount,
+                beforeTotal,
+                5,
+              ) && item.amount >= 50000,
           )
           .sort(
             (a, b) =>
               Math.abs(b.delta) - Math.abs(a.delta) ||
               a.category.localeCompare(b.category, "ru"),
           );
-        for (const item of shareChanges.slice(0, 3)) {
+        for (const item of shareChanges) {
           const direction = sign(item.delta),
-            insight = slide(
+            render = () => [slide(
               "comparison",
               "Доля «" +
                 item.category +
@@ -1431,7 +1580,7 @@
                   }),
                 ],
               },
-            );
+            )];
           candidates.push({
             kind: "category-share",
             fingerprint: fingerprint(
@@ -1453,60 +1602,65 @@
             stableKey: item.category,
             metric: item.currentShare,
             persistentType: "share",
-            slides: [insight],
+            metricNumerator: item.currentAmount,
+            metricDenominator: currentTotal,
+            evidenceKey: evidenceKeyFromIds(
+              [...beforeRows, ...currentRows].map((e) => e.id),
+            ),
+            render,
           });
         }
       }
     }
-    const habit =
+    if (
       covered(state, index.first, recent, day) &&
-      recentDays.length >= 3 &&
-      merchantSlide(source, recent);
-    if (habit) {
-      const rows = A.operations(source, recent).filter(
-          (e) => e.merchantId === habit.merchantId,
-        ),
-        previousCount = A.operations(source, previousRecent).filter(
-          (e) => e.merchantId === habit.merchantId,
-        ).length,
-        count = rows.length,
-        dateCount = new Set(rows.map((e) => e.date)).size,
-        total = rows.reduce((sum, e) => sum + e.amount, 0),
-        name = habit.value,
-        direction = sign(count - previousCount),
-        slides = [
-          slide(
-            "ranking",
-            "Покупки в «" + name + "» за две недели",
-            count + " записей",
-            money(total) + " на " + dateCount + " датах",
-            "В магазине «" +
-              name +
-              "» записано " +
-              count +
-              " покупок; за предыдущие 14 дней — " +
-              previousCount +
-              ". Считаем записи, а не посещения.",
-            recent,
-            {
-              key: "habit-" + habit.merchantId + "-" + day,
-              merchantId: habit.merchantId,
-              sources: [
-                sourceOption("Последние 14 дней", recent, {
-                  merchantId: habit.merchantId,
-                }),
-              ],
-            },
+      recentDays.length >= 3
+    )
+      for (const habit of merchantStats(source, recent)) {
+        if (habit.count < 3 || habit.dates.size < 3) continue;
+        const rows = A.operations(source, recent).filter(
+            (e) => e.merchantId === habit.id,
           ),
-        ];
-      if (dateCount >= 3)
+          previousRows = A.operations(source, previousRecent).filter(
+            (e) => e.merchantId === habit.id,
+          ),
+          previousCount = previousRows.length,
+          count = habit.count,
+          dateCount = habit.dates.size,
+          total = habit.total,
+          name = habit.name,
+          direction = sign(count - previousCount),
+          render = () => [
+            slide(
+              "ranking",
+              "Покупки в «" + name + "» за две недели",
+              count + " записей",
+              money(total) + " на " + dateCount + " датах",
+              "В магазине «" +
+                name +
+                "» записано " +
+                count +
+                " покупок; за предыдущие 14 дней — " +
+                previousCount +
+                ". Считаем записи, а не посещения.",
+              recent,
+              {
+                key: "habit-" + habit.id + "-" + day,
+                merchantId: habit.id,
+                sources: [
+                  sourceOption("Последние 14 дней", recent, {
+                    merchantId: habit.id,
+                  }),
+                  sourceOption("Предыдущие 14 дней", previousRecent, {
+                    merchantId: habit.id,
+                  }),
+                ],
+              },
+            ),
+          ];
         candidates.push({
           kind: "merchant-habit",
-          fingerprint: fingerprint(
-            "merchant-habit",
-            habit.merchantId,
-            direction,
-          ),
+          fingerprint: fingerprint("merchant-habit", habit.id, direction),
           comparisonKey: JSON.stringify([
             previousRecent.from,
             previousRecent.to,
@@ -1517,12 +1671,15 @@
           effect: count,
           secondary: total,
           observations: count,
-          stableKey: habit.merchantId,
+          stableKey: habit.id,
           metric: count,
           persistentType: "count",
-          slides,
+          evidenceKey: evidenceKeyFromIds(
+            [...previousRows, ...rows].map((e) => e.id),
+          ),
+          render,
         });
-    }
+      }
     return candidates.sort(
       (a, b) =>
         b.level - a.level ||
@@ -1535,21 +1692,27 @@
   function dayDifference(a, b) {
     return Math.abs(Math.round((A.date(a) - A.date(b)) / 86400000));
   }
-  function duplicateClaim(item, published, claims) {
-    return claims.find(
-      (claim) =>
-        claim.fingerprint === item.fingerprint &&
-        claim.comparisonKey === item.comparisonKey &&
-        dayDifference(claim.published, published) < 14,
+  function sameClaim(candidate, claim) {
+    const sameEvidence =
+      candidate.evidenceKey &&
+      claim.evidenceKey &&
+      candidate.evidenceKey === claim.evidenceKey;
+    return (
+      claim.fingerprint === candidate.fingerprint &&
+      (claim.comparisonKey === candidate.comparisonKey || sameEvidence)
     );
   }
-  function candidateDuplicate(candidate, published, claims) {
-    return claims.find(
-      (claim) =>
-        claim.fingerprint === candidate.fingerprint &&
-        claim.comparisonKey === candidate.comparisonKey &&
-        dayDifference(claim.published, published) < 14,
+  function repeatClaim(candidate, claim, published) {
+    return (
+      sameClaim(candidate, claim) &&
+      dayDifference(claim.published, published) < 14
     );
+  }
+  function duplicateClaim(item, published, claims) {
+    return claims.find((claim) => repeatClaim(item, claim, published));
+  }
+  function candidateDuplicate(candidate, published, claims) {
+    return claims.find((claim) => repeatClaim(candidate, claim, published));
   }
   function indexBefore(index, before) {
     const rows = index.expenses;
@@ -1571,7 +1734,8 @@
       lastDaily = new Map(),
       periodKeys = new Map();
     let nextDaily = "",
-      suppressed = 0;
+      suppressed = 0,
+      deferred = 0;
     const rows = (index.expenses || [])
         .filter((expense) => expense.date < cutoff)
         .slice()
@@ -1653,12 +1817,25 @@
           else if (
             last?.persistentType === "share" &&
             candidate.persistentType === "share" &&
-            Math.abs(candidate.metric - last.metric) < 0.05
+            !fractionDifferenceAtLeast(
+              candidate.metricNumerator,
+              candidate.metricDenominator,
+              last.metricNumerator,
+              last.metricDenominator,
+              5,
+            )
           )
             reason = "category-share-change-under-five-points";
         }
         if (reason) {
-          suppressed++;
+          if (
+            reason === "same-thesis-and-evidence-within-14-days" ||
+            reason === "fingerprint-cooldown-14-days" ||
+            reason === "habit-change-under-two-purchases" ||
+            reason === "category-share-change-under-five-points"
+          )
+            suppressed++;
+          else deferred++;
           diagnostics.push({
             date: published,
             fingerprint: candidate.fingerprint,
@@ -1672,17 +1849,18 @@
         break;
       }
       if (!chosen) continue;
-      const title = chosen.slides[0].title,
+      const slides = chosen.render(),
+        title = slides[0].title,
         pack = {
           id: "daily-" + published,
           type: "daily",
           published,
           title,
-          preview: title + " · " + chosen.slides[0].value,
-          period: chosen.slides[0].period,
-          slides: chosen.slides,
+          preview: title + " · " + slides[0].value,
+          period: slides[0].period,
+          slides,
           primaryFingerprint: chosen.fingerprint,
-          primaryEvidenceKey: chosen.comparisonKey,
+          primaryEvidenceKey: chosen.evidenceKey || chosen.comparisonKey,
         };
       pack.slides.forEach((item, position) => {
         if (!item.key)
@@ -1693,11 +1871,14 @@
         published,
         fingerprint: chosen.fingerprint,
         comparisonKey: chosen.comparisonKey,
+        evidenceKey: chosen.evidenceKey,
         type: "daily",
       });
       lastDaily.set(chosen.fingerprint, {
         date: published,
         metric: chosen.metric,
+        metricNumerator: chosen.metricNumerator,
+        metricDenominator: chosen.metricDenominator,
         persistentType: chosen.persistentType,
       });
       nextDaily = A.shift(published, 3);
@@ -1722,9 +1903,9 @@
         b.published.localeCompare(a.published) ||
         priority[a.type] - priority[b.type],
     );
-    return { packs, suppressed, diagnostics };
+    return { packs, suppressed, deferred, diagnostics };
   }
-  root.FinancialStories = {
+  const publicApi = {
     build,
     publicationDay,
     weekLimit,
@@ -1732,5 +1913,7 @@
     label,
     comparePeriods,
   };
-  if (typeof module !== "undefined") module.exports = root.FinancialStories;
+  root.FinancialStories = publicApi;
+  if (typeof module !== "undefined")
+    module.exports = { ...publicApi, __test: { sameClaim, repeatClaim } };
 })(globalThis);

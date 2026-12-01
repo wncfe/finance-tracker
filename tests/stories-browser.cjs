@@ -229,6 +229,97 @@ const path = require("node:path");
       await page.locator("#storyNext").getAttribute("aria-label"),
       "Завершить просмотр",
     );
+    await page.keyboard.press("Escape");
+    const previousRows = [
+        {
+          id: "review-home-before-1",
+          date: "2026-10-26",
+          category: "Дом",
+          note: "Крупная покупка",
+          amount: 100000,
+          week: 0,
+        },
+        {
+          id: "review-home-before-2",
+          date: "2026-10-27",
+          category: "Дом",
+          note: "Покупки для дома",
+          amount: 40000,
+          week: 0,
+        },
+      ],
+      currentRows = [
+        {
+          id: "review-home-current",
+          date: "2026-11-02",
+          category: "Дом",
+          note: "Крупная покупка",
+          amount: 310000,
+          week: 0,
+        },
+      ];
+    for (let i = 0; i < 7; i++) {
+      const beforeDate = new Date(Date.UTC(2026, 9, 26 + i))
+          .toISOString()
+          .slice(0, 10),
+        currentDate = new Date(Date.UTC(2026, 10, 2 + i))
+          .toISOString()
+          .slice(0, 10);
+      previousRows.push({
+        id: `review-groceries-before-${i}`,
+        date: beforeDate,
+        category: "Продукты",
+        note: "Продукты",
+        amount: 94285 + (i < 5 ? 1 : 0),
+        week: 0,
+      });
+      currentRows.push({
+        id: `review-groceries-current-${i}`,
+        date: currentDate,
+        category: "Продукты",
+        note: "Продукты",
+        amount: 98571 + (i < 3 ? 1 : 0),
+        week: 0,
+      });
+    }
+    state.months["2026-10"].expenses = previousRows.filter((item) =>
+      item.date.startsWith("2026-10"),
+    );
+    state.months["2026-11"].expenses = [
+      ...previousRows.filter((item) => item.date.startsWith("2026-11")),
+      ...currentRows,
+    ];
+    await page.reload();
+    const weeklyCard = page.locator(
+        '#storyFeed [data-pack="week-2026-11-02"]',
+      ),
+      weeklyPreview = await weeklyCard.locator("strong").innerText();
+    assert.match(weeklyPreview.replace(/[\s\u00a0\u202f]/g, ""), /2000/);
+    await weeklyCard.click();
+    assert.match(
+      (await page.locator(".story-value").innerText()).replace(
+        /[\s\u00a0\u202f]/g,
+        "",
+      ),
+      /2000/,
+    );
+    await page.locator("#storyNext").click();
+    const largestCaption = (await page.locator(".story-caption").innerText()).replace(
+      /[\s\u00a0\u202f]/g,
+      "",
+    );
+    assert.match(largestCaption, /8000.*10000.*2000.*2100.*100/);
+    const purchaseSources = page.locator("#storySourceOptions button");
+    assert.equal(await purchaseSources.count(), 4);
+    await purchaseSources.nth(0).click();
+    assert.equal(await page.locator("#analysisDetails .entry").count(), 8);
+    await page.keyboard.press("Escape");
+    await purchaseSources.nth(1).click();
+    assert.equal(await page.locator("#analysisDetails .entry").count(), 9);
+    await page.keyboard.press("Escape");
+    await purchaseSources.nth(2).click();
+    assert.equal(await page.locator("#analysisDetails .entry").count(), 1);
+    await page.keyboard.press("Escape");
     assert.deepEqual(errors, []);
     console.log(
       "Financial Stories: desktop, mobile, swipe, archive, sources, resume and account isolation passed",

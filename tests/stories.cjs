@@ -62,6 +62,9 @@ function compare(
     cutoff,
   );
 }
+function compact(value) {
+  return String(value).replace(/[\s\u00a0\u202f]/g, "");
+}
 function cafeGrowthFixture() {
   const result = state();
   coverEarlierMonths(result);
@@ -210,6 +213,36 @@ assert.equal(
     reversedFractional.frequency.averageEffect,
   reversedFractional.metrics.categoryDelta,
 );
+const justBelowSeventy = frequencyFixture(
+    [34999, 35000, 35000],
+    [38749, 38750, 38750, 38750],
+  ),
+  exactSeventy = frequencyFixture(
+    [35000, 35000, 35000],
+    [38750, 38750, 38750, 38750],
+  ),
+  justAboveSeventy = frequencyFixture(
+    [35001, 35001, 35001],
+    [38750, 38751, 38751, 38751],
+  );
+assert.equal(
+  compare(justBelowSeventy).insights.find(
+    (item) => item.kind === "category-change",
+  ).frequency.dominant,
+  "mixed",
+);
+assert.equal(
+  compare(exactSeventy).insights.find(
+    (item) => item.kind === "category-change",
+  ).frequency.dominant,
+  "frequency",
+);
+assert.equal(
+  compare(justAboveSeventy).insights.find(
+    (item) => item.kind === "category-change",
+  ).frequency.dominant,
+  "frequency",
+);
 
 // A03 — largest purchases qualify only when their removal changes the story.
 function largestFixture(equalMaxima = false) {
@@ -241,16 +274,48 @@ const a03Pack = S.build(a03, "2026-11-09").packs.find(
   (pack) => pack.id === "week-2026-11-02",
 );
 const a03Slide = a03Pack.slides.find((item) => item.fingerprint);
-assert.equal(a03Slide.sources.length, 2);
-assert.deepEqual(a03Slide.sources.map((item) => item.expenseId).sort(), [
+assert.match(compact(a03Pack.preview), /2000/);
+assert.match(compact(a03Slide.caption), /8000.*10000.*2000.*1800.*200/);
+assert.equal(a03Slide.sources.length, 4);
+assert.deepEqual(
+  a03Slide.sources
+    .filter((item) => item.expenseId)
+    .map((item) => item.expenseId)
+    .sort(),
+  [
   "largest-before",
   "largest-current",
-]);
+  ],
+);
 const equalMaxima = largestFixture(true),
   equalInsights = compare(equalMaxima).insights;
 assert.equal(
   equalInsights.some((item) => item.kind === "largest-purchase"),
   false,
+);
+const oppositeLargest = state();
+coverEarlierMonths(oppositeLargest);
+add(oppositeLargest, previousWeek.from, 100000, "Дом", {
+  id: "opposite-largest-before",
+});
+add(oppositeLargest, A.shift(previousWeek.from, 1), 40000, "Дом");
+addSpread(oppositeLargest, previousWeek, 660000, "Продукты");
+add(oppositeLargest, currentWeek.from, 310000, "Дом", {
+  id: "opposite-largest-current",
+});
+addSpread(oppositeLargest, currentWeek, 690000, "Продукты");
+const oppositeLargestPack = S.build(oppositeLargest, "2026-11-09").packs.find(
+    (pack) => pack.id === "week-2026-11-02",
+  ),
+  oppositeLargestSlide = oppositeLargestPack?.slides.find(
+    (item) => item.fingerprint,
+  );
+assert.ok(oppositeLargestPack);
+assert.equal(oppositeLargestSlide.kind, "comparison");
+assert.match(compact(oppositeLargestPack.preview), /2000/);
+assert.match(
+  compact(oppositeLargestSlide.caption),
+  /8000.*10000.*2000.*2100.*100/,
 );
 
 // A04 — opposing category contributions, zero net change, and a new category.
@@ -275,6 +340,39 @@ assert.equal(a04Cafe.metrics.deltaTotal, 50000);
 assert.equal(a04Cafe.metrics.contributionShare, 3);
 assert.match(a04Cafe.summary, /Продукты/);
 assert.match(a04Cafe.summary, /−1/);
+const a04Offsets = categoryFixture(
+    { Кафе: 100000, Дом: 100000, Транспорт: 100000 },
+    { Кафе: 220000, Дом: 65000, Транспорт: 65000 },
+  ),
+  a04OffsetInsight = compare(a04Offsets).insights.find(
+    (item) => item.kind === "category-change" && item.category === "Кафе",
+  );
+assert.equal(a04OffsetInsight.metrics.deltaTotal, 50000);
+assert.equal(a04OffsetInsight.metrics.offsetTotal, -70000);
+assert.match(a04OffsetInsight.summary, /−700/);
+assert.match(a04OffsetInsight.summary, /Дом −350/);
+assert.match(a04OffsetInsight.summary, /Транспорт −350/);
+const a04OffsetPack = S.build(a04Offsets, "2026-11-09").packs.find(
+    (pack) => pack.id === "week-2026-11-02",
+  ),
+  a04OffsetSlide = a04OffsetPack.slides.find((item) => item.fingerprint),
+  currentOffsetSource = a04OffsetSlide.sources.find((source) =>
+    source.label.includes("Эта неделя · встречные"),
+  ),
+  previousOffsetSource = a04OffsetSlide.sources.find((source) =>
+    source.label.includes("Прошлая неделя · встречные"),
+  );
+assert.deepEqual(currentOffsetSource.categories.sort(), ["Дом", "Транспорт"]);
+const currentOffsetRows = A.operations(
+    A.index(a04Offsets),
+    currentOffsetSource.period,
+  ).filter((item) => currentOffsetSource.categories.includes(item.category)),
+  previousOffsetRows = A.operations(
+    A.index(a04Offsets),
+    previousOffsetSource.period,
+  ).filter((item) => previousOffsetSource.categories.includes(item.category));
+assert.equal(currentOffsetRows.reduce((sum, item) => sum + item.amount, 0), 130000);
+assert.equal(previousOffsetRows.reduce((sum, item) => sum + item.amount, 0), 200000);
 const a04Structure = categoryFixture(
   { Кафе: 100000, Продукты: 200000 },
   { Кафе: 200000, Продукты: 100000 },
@@ -452,6 +550,24 @@ assert.equal(
   ),
   false,
 );
+const firstOfMonthForecast = state();
+firstOfMonthForecast.months["2026-11"] = {
+  budget: 100000,
+  weeks: [],
+  expenses: [],
+};
+add(firstOfMonthForecast, "2026-09-01", 1, "Техническое покрытие");
+for (let i = 0; i < 28; i++)
+  add(firstOfMonthForecast, A.shift("2026-10-04", i), 10000, "Обычные расходы");
+const firstOfMonthRisk = S.build(firstOfMonthForecast, "2026-11-01").packs.find(
+  (pack) =>
+    pack.type === "daily" &&
+    pack.published === "2026-11-01" &&
+    JSON.parse(pack.primaryFingerprint || "[]")[0] === "risk",
+);
+assert.ok(firstOfMonthRisk);
+assert.match(compact(firstOfMonthRisk.slides[0].value), /2000.*2000/);
+assert.match(firstOfMonthRisk.slides[0].method, /30 оставшихся дней/);
 add(forecast, "2026-10-30", 5000000, "Будущие данные");
 assert.deepEqual(S.build(forecast, "2026-10-30"), forecastOutput);
 
@@ -466,6 +582,69 @@ assert.deepEqual(
   firstBuild,
 );
 assert.deepEqual(S.build(a01, "2026-11-09"), firstBuild);
+const evidenceClaim = {
+  fingerprint: "same-thesis",
+  comparisonKey: "window-a",
+  evidenceKey: '["expense-1","expense-2"]',
+};
+assert.equal(
+  S.__test.sameClaim(
+    {
+      fingerprint: "same-thesis",
+      comparisonKey: "window-b",
+      evidenceKey: '["expense-1","expense-2"]',
+    },
+    evidenceClaim,
+  ),
+  true,
+);
+assert.equal(
+  S.__test.sameClaim(
+    {
+      fingerprint: "same-thesis",
+      comparisonKey: "window-b",
+      evidenceKey: '["expense-2","expense-3"]',
+    },
+    evidenceClaim,
+  ),
+  false,
+);
+const repeatedEvidenceClaim = {
+  ...evidenceClaim,
+  published: "2026-11-01",
+};
+const sameEvidenceDifferentWindow = {
+  fingerprint: "same-thesis",
+  comparisonKey: "window-c",
+  evidenceKey: evidenceClaim.evidenceKey,
+};
+assert.equal(
+  S.__test.repeatClaim(
+    sameEvidenceDifferentWindow,
+    repeatedEvidenceClaim,
+    "2026-11-14",
+  ),
+  true,
+);
+assert.equal(
+  S.__test.repeatClaim(
+    sameEvidenceDifferentWindow,
+    repeatedEvidenceClaim,
+    "2026-11-15",
+  ),
+  false,
+);
+assert.equal(
+  S.__test.sameClaim(
+    {
+      fingerprint: "other-thesis",
+      comparisonKey: "window-b",
+      evidenceKey: '["expense-1","expense-2"]',
+    },
+    evidenceClaim,
+  ),
+  false,
+);
 assert.equal(
   new Set(firstBuild.packs.map((pack) => pack.id)).size,
   firstBuild.packs.length,
@@ -557,6 +736,87 @@ const changedHabit = S.build(habitFixture(true), "2026-12-02").packs.find(
     JSON.parse(pack.primaryFingerprint || "[]")[1] === "A",
 );
 assert.ok(changedHabit);
+function competingMerchantsFixture(equalCounts = false) {
+  const result = state();
+  result.merchants = [
+    { id: "A", name: "Магазин A" },
+    { id: "B", name: "Магазин B" },
+  ];
+  add(result, "2026-09-01", 1, "Техническое покрытие");
+  if (equalCounts) {
+    for (const date of ["2026-10-08", "2026-10-09", "2026-10-10"]) {
+      add(result, date, 1000, "Покупки", { merchantId: "A" });
+      add(result, date, 5000, "Покупки", { merchantId: "B" });
+    }
+  } else {
+    for (const date of [
+      "2026-10-01",
+      "2026-10-02",
+      "2026-10-03",
+      "2026-10-04",
+      "2026-10-05",
+    ])
+      add(result, date, 10000, "Покупки", { merchantId: "A" });
+    for (const date of ["2026-10-08", "2026-10-09", "2026-10-10"])
+      add(result, date, 5000, "Покупки", { merchantId: "B" });
+  }
+  return result;
+}
+const competingMerchants = S.build(
+    competingMerchantsFixture(),
+    "2026-10-12",
+  ),
+  fallbackMerchantStory = competingMerchants.packs.find(
+    (pack) => pack.type === "daily" && pack.published === "2026-10-11",
+  );
+assert.equal(
+  JSON.parse(fallbackMerchantStory.primaryFingerprint)[1],
+  "B",
+);
+assert.ok(
+  competingMerchants.diagnostics.some(
+    (item) =>
+      item.date === "2026-10-11" &&
+      item.reason === "fingerprint-cooldown-14-days" &&
+      JSON.parse(item.fingerprint)[1] === "A",
+  ),
+);
+const equalCountMerchants = S.build(
+    competingMerchantsFixture(true),
+    "2026-10-12",
+  ),
+  amountTieBreakStory = equalCountMerchants.packs.find(
+    (pack) => pack.type === "daily" && pack.published === "2026-10-11",
+  );
+assert.equal(JSON.parse(amountTieBreakStory.primaryFingerprint)[1], "B");
+assert.match(amountTieBreakStory.slides[0].caption, /150/);
+function categoryShareFixture(currentCafeDaily) {
+  const result = state();
+  coverEarlierMonths(result);
+  for (let i = 0; i < 28; i++) {
+    const date = A.shift("2026-11-02", i),
+      cafeAmount = i < 14 ? 6000 : currentCafeDaily;
+    add(result, date, cafeAmount, "Кафе", { id: "cafe-" + date });
+    add(result, date, 20000 - cafeAmount, "Продукты", {
+      id: "groceries-" + date,
+    });
+  }
+  return result;
+}
+function dailyShareStory(currentCafeDaily) {
+  return S.build(categoryShareFixture(currentCafeDaily), "2026-11-30").packs.find(
+    (pack) => pack.type === "daily" && pack.published === "2026-11-30",
+  );
+}
+assert.equal(dailyShareStory(6998), undefined);
+assert.equal(
+  JSON.parse(dailyShareStory(7000).primaryFingerprint)[0],
+  "category-share",
+);
+assert.equal(
+  JSON.parse(dailyShareStory(7002).primaryFingerprint)[0],
+  "category-share",
+);
 
 // A10 — revised operation data is rebuilt, while position migration is covered in browser checks.
 const revised = structuredClone(a01);
