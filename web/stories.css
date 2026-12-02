@@ -122,9 +122,10 @@
 }
 .story-card strong {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.13;
   margin-top: auto;
@@ -133,6 +134,12 @@
 .story-card small {
   margin-top: 4px;
   font-size: 11px;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.story-card.insight-card .story-motif {
+  opacity: 0.14;
 }
 .story-motif {
   display: flex;
@@ -395,6 +402,20 @@
 .story-controls {
   margin-top: 8px;
 }
+.story-source-options:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.story-source-options button {
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
 .story-controls button {
   border-radius: 99px;
   height: 44px;
@@ -410,10 +431,10 @@
 }
 @media (max-width: 680px) {
   .story-feed {
-    grid-auto-columns: min(44vw, 185px);
+    grid-auto-columns: min(68vw, 260px);
   }
   .story-card {
-    height: 118px;
+    height: 138px;
   }
   .story-card .story-motif {
     height: 30px;

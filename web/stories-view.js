@@ -28,6 +28,7 @@ const StoriesView = (() => {
     cachedState,
     day = "",
     suppressed = 0,
+    deferred = 0,
     currentId = "",
     position = 0,
     origin,
@@ -72,11 +73,30 @@ const StoriesView = (() => {
   function card(p, compact = false) {
     const v = views[p.id],
       seen = !!v?.complete;
-    const title = p.type === "week" ? S.span(p.period) : p.title;
+    const title = p.preview || (p.type === "week" ? S.span(p.period) : p.title);
     const count = p.slides.length;
-    return `<button type="button" class="story-card theme-${covers[p.type]}${seen ? " seen" : ""}${compact ? " archive-card" : ""}" data-pack="${esc(p.id)}">
-      <span class="story-kicker">${names[p.type]} · ${S.label(p.published)}</span>${motif(p)}
-      <strong>${esc(title)}</strong><small>${seen ? "✓ Просмотрено" : "Слайдов · " + count}</small></button>`;
+    return (
+      '<button type="button" class="story-card theme-' +
+      covers[p.type] +
+      (p.primaryFingerprint ? " insight-card" : "") +
+      (seen ? " seen" : "") +
+      (compact ? " archive-card" : "") +
+      '" data-pack="' +
+      esc(p.id) +
+      '"><span class="story-kicker">' +
+      names[p.type] +
+      " · " +
+      S.label(p.published) +
+      "</span>" +
+      motif(p) +
+      "<strong>" +
+      esc(title) +
+      "</strong><small>" +
+      S.span(p.period) +
+      " · " +
+      (seen ? "просмотрено" : "слайдов · " + count) +
+      "</small></button>"
+    );
   }
   function shelf() {
     byId("storyShelf").hidden = !packs.length;
@@ -100,7 +120,7 @@ const StoriesView = (() => {
       .join("");
     const stats = Object.values(views);
     byId("storyStats").textContent =
-      `Открыто выпусков: ${stats.filter((v) => v.opens).length} из ${packs.length}. Досмотрено: ${stats.filter((v) => v.complete).length}. Повторных открытий: ${stats.reduce((n, v) => n + Math.max(0, (v.opens || 0) - 1), 0)}. Переходов к операциям: ${stats.reduce((n, v) => n + (v.clicks || 0), 0)}. Подавлено повторов: ${suppressed}. Слайдов с отмеченной неточностью: ${stats.reduce((n, v) => n + (v.flags || []).length, 0)}.`;
+      `Открыто выпусков: ${stats.filter((v) => v.opens).length} из ${packs.length}. Досмотрено: ${stats.filter((v) => v.complete).length}. Повторных открытий: ${stats.reduce((n, v) => n + Math.max(0, (v.opens || 0) - 1), 0)}. Переходов к операциям: ${stats.reduce((n, v) => n + (v.clicks || 0), 0)}. Подавлено повторов: ${suppressed}. Отложено по ритму: ${deferred}. Слайдов с отмеченной неточностью: ${stats.reduce((n, v) => n + (v.flags || []).length, 0)}.`;
   }
   function visual(s) {
     if (s.days) {
@@ -163,21 +183,53 @@ const StoriesView = (() => {
       last ? "Завершить просмотр" : "Следующий слайд",
     );
     byId("storyNext").textContent = last ? "✓" : "→";
-    byId("storySource").textContent =
+    const sourceButton = byId("storySource"),
+      sourceOptions = byId("storySourceOptions"),
+      sources = s.sources || [];
+    sourceOptions.hidden = sources.length < 2;
+    sourceOptions.innerHTML =
+      sources.length > 1
+        ? sources
+            .map(
+              (source, i) =>
+                '<button type="button" data-source-index="' +
+                i +
+                '" aria-label="Открыть операции: ' +
+                esc(source.label) +
+                '">' +
+                esc(source.label) +
+                "</button>",
+            )
+            .join("")
+        : "";
+    sourceButton.hidden = sources.length > 1;
+    sourceButton.textContent =
       s.action === "plan"
         ? "К планированию"
         : s.action === "analytics"
           ? "В аналитику"
-          : "Посмотреть операции";
-    save((old) => ({ position, complete: !!old.complete || last }));
+          : sources.length === 1
+            ? "Операции · " + sources[0].label
+            : "Посмотреть операции";
+    save((old) => ({
+      position,
+      slideKey: s.key || null,
+      complete: !!old.complete || last,
+    }));
+  }
+  function positionFor(p, old, fallback = 0) {
+    if (old?.slideKey) {
+      const found = p.slides.findIndex((s) => s.key === old.slideKey);
+      if (found >= 0) return found;
+    }
+    const saved = Number.isInteger(old?.position) ? old.position : fallback;
+    return Math.max(0, Math.min(saved, p.slides.length - 1));
   }
   function open(p) {
     origin = { archive: archive.open, id: p.id };
     currentId = p.id;
     const old = views[p.id] || {};
-    position = old.complete
-      ? 0
-      : Math.min(old.position || 0, p.slides.length - 1);
+    position = old.complete ? 0 : positionFor(p, old);
     const sig = signature(p);
     save((v) => ({
       opens: (v.opens || 0) + 1,
@@ -205,6 +257,8 @@ const StoriesView = (() => {
     if (archive.open) archive.close();
     byId("storyCanvas").replaceChildren();
     byId("storyMethod").textContent = "";
+    byId("storySourceOptions").replaceChildren();
+    byId("storySourceOptions").hidden = true;
     byId("storyArchiveList").replaceChildren();
     shelf();
   }
@@ -214,8 +268,13 @@ const StoriesView = (() => {
     if (owner === accountLogin && state === cachedState && day === cutoff)
       return;
     if (owner !== accountLogin) reset();
+    const previousPosition = position,
+      previousSlideKey =
+        viewer.open && pack()?.slides[position]?.key
+          ? pack().slides[position].key
+          : views[currentId]?.slideKey;
     owner = accountLogin;
-    ({ packs, suppressed } = S.build(state, cutoff, index));
+    ({ packs, suppressed, deferred } = S.build(state, cutoff, index));
     cachedState = state;
     day = cutoff;
     views = Object.fromEntries(
@@ -226,7 +285,11 @@ const StoriesView = (() => {
     if (viewer.open) {
       if (!pack()) viewer.close();
       else {
-        position = Math.min(position, pack().slides.length - 1);
+        position = positionFor(
+          pack(),
+          { slideKey: previousSlideKey, position: previousPosition },
+          previousPosition,
+        );
         drawSlide();
       }
     }
@@ -304,13 +367,36 @@ const StoriesView = (() => {
       }
     } else {
       save((v) => ({ clicks: (v.clicks || 0) + 1 }));
-      const rows = A.operations(A.index(state), s.period, s.category).filter(
-        (e) =>
-          (!s.expenseId || e.id === s.expenseId) &&
-          (!s.merchantId || e.merchantId === s.merchantId),
-      );
-      window.showFinanceOperations(s.title, rows, S.span(s.period));
+      openSource(s.sources?.[0] || s);
     }
+  };
+  function openSource(source) {
+    const categories = source.categories ? new Set(source.categories) : null;
+    const rows = A.operations(
+      A.index(state),
+      source.period,
+      source.category || "",
+    ).filter(
+      (e) =>
+        (!categories || categories.has(e.category || "Без категории")) &&
+        (!source.expenseId || e.id === source.expenseId) &&
+        (!source.expenseIds || source.expenseIds.includes(e.id)) &&
+        (!source.merchantId || e.merchantId === source.merchantId),
+    );
+    window.showFinanceOperations(
+      source.label ? "Операции · " + source.label : pack()?.title || "Операции",
+      rows,
+      (source.label ? source.label + " · " : "") + S.span(source.period),
+    );
+  }
+  byId("storySourceOptions").onclick = (e) => {
+    const button = e.target.closest("[data-source-index]");
+    if (!button) return;
+    const source =
+      pack()?.slides[position]?.sources?.[Number(button.dataset.sourceIndex)];
+    if (!source) return;
+    save((v) => ({ clicks: (v.clicks || 0) + 1 }));
+    openSource(source);
   };
   return { render, reset };
 })();
