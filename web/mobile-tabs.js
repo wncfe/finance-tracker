@@ -112,6 +112,12 @@
     tab.focus();
   }
 
+  // Existing settings and Stories entry points navigate through this API.
+  window.financeNavigate = (panel) => {
+    current = panel;
+    sync();
+  };
+
   accountMenuToggle.addEventListener("click", () => {
     if (headerActions.dataset.menuOpen === "true") closeAccountMenu();
     else openAccountMenu();
