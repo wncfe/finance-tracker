@@ -111,29 +111,31 @@ const assert = require("node:assert/strict");
     for (const width of [780, 390]) {
       await page.setViewportSize({ width, height: 850 });
       await page.waitForFunction(
-        (layoutWidth) => {
-          const list = document.querySelector(".weeks-card").getBoundingClientRect();
-          const insights = document.querySelector(".week-insights").getBoundingClientRect();
-          return layoutWidth === 780
-            ? insights.x >= list.right
-            : insights.y >= list.bottom;
-        },
+        (layoutWidth) =>
+          matchMedia("(max-width: 680px)").matches === (layoutWidth <= 680),
         width,
-        { timeout: 5000 },
       );
-      const list = await page.locator(".weeks-card").boundingBox();
-      const insights = await page.locator(".week-insights").boundingBox();
-      const overviewLayout = await page.locator(".overview-details").evaluate((el) => ({
-        display: getComputedStyle(el).display,
-        columns: getComputedStyle(el).gridTemplateColumns,
-        children: [...el.children].map((child) => {
-          const { x, y, width, height } = child.getBoundingClientRect();
-          return { className: child.className, x, y, width, height };
-        }),
-      }));
+      const overviewLayout = await page.locator(".overview-details").evaluate((el) => {
+        const children = [...el.children].map((child) => {
+          const rect = child.getBoundingClientRect();
+          return {
+            className: child.className,
+            x: rect.left + scrollX,
+            y: rect.top + scrollY,
+            width: rect.width,
+            height: rect.height,
+          };
+        });
+        return {
+          display: getComputedStyle(el).display,
+          columns: getComputedStyle(el).gridTemplateColumns,
+          children,
+        };
+      });
+      const [list, insights] = overviewLayout.children;
       assert.ok(
         width === 780 ? insights.x >= list.x + list.width : insights.y >= list.y + list.height,
-        "Overview layout at " + width + " " + JSON.stringify({ list, insights, overviewLayout }),
+        "Overview layout at " + width + " " + JSON.stringify(overviewLayout),
       );
       await page.locator("#panel-overview").screenshot({ path: dir + `/overview-${width}.png` });
     }
