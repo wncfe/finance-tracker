@@ -347,9 +347,9 @@ const path = require("node:path");
         assert.equal(amounts.forecastsVisible, true);
         assert.ok(Number(amounts.forecastOpacity) > 0 && Number(amounts.forecastOpacity) < 1);
       } else {
-        assert.ok(boxes.month.y < boxes.quick.y, "baseline month header precedes quick-add visually");
+        assert.ok(boxes.month.y < boxes.budget.y, "baseline month header precedes budget visually");
+        assert.ok(boxes.budget.bottom <= boxes.quick.y, "baseline budget precedes quick-add visually");
         assert.ok(boxes.quick.bottom <= boxes.story.y, "baseline quick-add precedes Stories visually");
-        assert.ok(boxes.story.bottom <= boxes.budget.y, "baseline Stories precede budget visually");
       }
       assert.ok(boxes.story.y < boxes.tabs.y, "Stories remain above fixed tabs");
       await page.evaluate(() => {
