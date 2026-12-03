@@ -127,6 +127,8 @@ const assert = require("node:assert/strict");
         true,
         "dashboard overflow " + width,
       );
+      if (width === 320)
+        await page.locator("#panel-overview").screenshot({ path: dir + "/overview-320.png" });
       await page.locator('[data-week="1"]').click();
       assert.equal(
         await page
