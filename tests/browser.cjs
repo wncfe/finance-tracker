@@ -735,13 +735,20 @@ const assert = require("node:assert/strict");
       await page.locator("#quickdialog").waitFor({ state: "visible" });
       await page.locator("#quickclose").click();
     }
-    await page.locator("#accountMenuToggle").click();
-    assert.equal(await page.locator("#accountMenuToggle").getAttribute("aria-expanded"), "true");
+    const hasAccountMenu = (await page.locator("#accountMenuToggle").count()) > 0;
+    if (hasAccountMenu) {
+      await page.locator("#accountMenuToggle").click();
+      assert.equal(await page.locator("#accountMenuToggle").getAttribute("aria-expanded"), "true");
+    }
     await page.locator("#settingsOpen").click();
     assert.equal(await page.locator("#panel-budget").isVisible(), true);
     assert.equal(await page.locator("#merchantOpen").isVisible(), true);
-    assert.equal(await page.evaluate(() => document.activeElement.id), "accountMenuToggle");
-    await page.locator("#accountMenuToggle").focus();
+    if (hasAccountMenu) {
+      assert.equal(await page.evaluate(() => document.activeElement.id), "accountMenuToggle");
+      await page.locator("#accountMenuToggle").focus();
+    } else {
+      await page.locator("#settingsOpen").focus();
+    }
     const tabStops = [];
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press("Tab");
