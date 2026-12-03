@@ -3203,3 +3203,121 @@ header { max-width: 1250px; padding-block: 10px; }
   header { padding-inline: 16px; }
   .header-actions { gap: 4px; }
 }
+
+
+/* Mobile-first porcelain overview composition. The desktop layout and
+   all existing overview controls remain in their original DOM order. */
+@media (max-width: 680px) {
+  #dashboard[data-view="overview"] > .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  #dashboard[data-view="overview"] > .top .monthnav {
+    min-width: 0;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--surface);
+  }
+  #dashboard[data-view="overview"] > .top .monthnav .picker-trigger {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: 8px;
+    border-radius: 11px;
+    font-size: clamp(16px, 5vw, 20px);
+  }
+  #dashboard[data-view="overview"] > .top .monthnav > button:not(.picker-trigger) {
+    flex: 0 0 36px;
+    min-width: 36px;
+    min-height: 38px;
+    border-radius: 11px;
+  }
+  #dashboard[data-view="overview"] .dashboard-actions {
+    width: 100%;
+  }
+  #dashboard[data-view="overview"] .dashboard-actions #quickopen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    border-radius: 15px;
+    font-size: 15px;
+    box-shadow: 0 4px 14px #49362414;
+  }
+  #dashboard[data-view="overview"] .budget-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 4px 16px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--surface);
+  }
+  #dashboard[data-view="overview"] .budget-card {
+    padding: 16px 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #dashboard[data-view="overview"] .budget-card.month-budget {
+    border-bottom: 1px solid var(--line);
+  }
+  #dashboard[data-view="overview"] .budget-card.week-budget {
+    background: transparent;
+  }
+  #dashboard[data-view="overview"] .budget-card-heading {
+    font-size: 14px;
+  }
+  #dashboard[data-view="overview"] .budget-card > strong {
+    margin: 8px 0 10px;
+    font-size: clamp(27px, 8vw, 36px);
+  }
+  #dashboard[data-view="overview"] .budget-progress {
+    height: 8px;
+  }
+  #dashboard[data-view="overview"] #storyShelf {
+    margin-block: 16px 8px;
+  }
+  #dashboard[data-view="overview"] .overview-details {
+    gap: 12px;
+    margin-top: 16px;
+  }
+  #dashboard[data-view="overview"] .week-insights {
+    gap: 10px;
+  }
+  #dashboard {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-tabs:not([hidden]) {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    gap: 4px;
+    padding: 5px;
+    border-radius: 18px;
+  }
+  .mobile-tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 2px;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    border-radius: 12px;
+  }
+  .mobile-tabs button[aria-selected="true"] {
+    color: var(--accent-ink);
+    background: var(--soft);
+    font-weight: 650;
+  }
+}
