@@ -78,6 +78,41 @@ const assert = require("node:assert/strict");
       await page.locator("#history").textContent(),
       /Супермаркеты <тест>/,
     );
+
+    await page.setViewportSize({ width: 390, height: 850 });
+    await page.waitForFunction(() => matchMedia("(max-width: 680px)").matches);
+    const serverToday = await page.evaluate(async () =>
+      (await (await fetch("/api/config")).json()).today,
+    );
+    assert.equal(serverToday, "2026-12-31");
+    assert.equal(await page.locator("#month").inputValue(), "2026-11");
+    await page.locator("#quickopen").click();
+    await page.locator("#quicktext").fill("кофе 250");
+    await page.locator("#quickparse button").click();
+    const quickCoffee = page.locator("#quickrows [data-row]").first();
+    assert.equal(
+      await quickCoffee.locator('[data-field="amount"]').inputValue(),
+      "250",
+    );
+    assert.equal(
+      await quickCoffee.locator('[data-field="date"]').inputValue(),
+      serverToday,
+      "quick input without a date uses today even while another month is displayed",
+    );
+    assert.equal(
+      await quickCoffee.locator('[data-field="category"]').inputValue(),
+      "Кофейни",
+    );
+    await saveExpense();
+    const savedState = await page.evaluate(async () =>
+      (await (await fetch("/api/state")).json()).state,
+    );
+    assert.ok(
+      savedState.months["2026-12"].expenses.some(
+        (expense) => expense.date === serverToday && expense.amount === 25000,
+      ),
+      "the expense is stored on the parsed date in the correct month",
+    );
     let releaseSession;
     const sessionGate = new Promise((resolve) => (releaseSession = resolve));
     let sessionRequested;
