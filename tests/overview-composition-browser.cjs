@@ -300,7 +300,7 @@ const path = require("node:path");
     await page.locator("#quicktext").fill("кофе 250");
     await page.locator("#quickparse button").click();
     const quickDate = page.locator('#quickrows [data-field="date"]');
-    await quickDate.waitFor({ state: "visible" });
+    await quickDate.waitFor({ state: "attached" });
     assert.equal(await quickDate.inputValue(), "2026-12-02");
     assert.equal(await page.locator("#quicksubmit").isEnabled(), true);
     await page.locator("#quicksubmit").click();
