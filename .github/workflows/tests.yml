@@ -80,8 +80,8 @@ jobs:
             test -n "$snapshot_dir"
             local destination="artifacts/porcelain-overview/$label"
             mkdir -p "$destination"
-            cp "$snapshot_dir/overview-320.png" "$destination/"
-            cp "$snapshot_dir/overview-390.png" "$destination/"
+            cp "$snapshot_dir/overview-viewport-320.png" "$destination/overview-320.png"
+            cp "$snapshot_dir/overview-viewport-390.png" "$destination/overview-390.png"
             cp "$snapshot_dir/desktop.png" "$destination/"
           }
           capture_overview before "$BASE_SHA"
