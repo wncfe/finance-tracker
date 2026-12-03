@@ -3393,3 +3393,354 @@ header { max-width: 1250px; padding-block: 10px; }
     font-weight: 650;
   }
 }
+
+
+/* Mobile layout follows the local Porcelain prototype while keeping the live controls. */
+.account-menu { display: contents; }
+.account-menu-toggle { display: none; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 12px;
+  color: var(--accent-ink);
+  background: var(--soft);
+}
+.brand-mark svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.header-month-slot { display: none; }
+
+@media (max-width: 680px) {
+  header {
+    width: 100%;
+    max-width: none;
+    height: 78px;
+    min-height: 78px;
+    box-sizing: border-box;
+    padding: 9px clamp(17px, 6vw, 25px) 0;
+    gap: 6px;
+    border-bottom: 0;
+  }
+  .brand { flex: 0 0 auto; min-width: 0; gap: 7px; font-size: 0; }
+  .brand-title {
+    min-width: 0;
+    color: var(--ink);
+    font-size: clamp(15px, 5vw, 18px) !important;
+    font-weight: 620;
+    letter-spacing: -0.05em !important;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .brand-title small { display: none; }
+  .header-month-slot {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  .header-month-slot .monthnav {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    max-width: 150px;
+    min-height: 36px;
+    padding: 0 3px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+  }
+  .header-month-slot .monthnav .picker-trigger {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 0 3px;
+    border: 0;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .header-month-slot .monthnav .picker-trigger img { display: none; }
+  .header-month-slot .monthnav .picker-trigger > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .header-month-slot .monthnav .picker-trigger::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    flex: 0 0 6px;
+    margin: 0 2px 3px 0;
+    border-right: 1px solid currentColor;
+    border-bottom: 1px solid currentColor;
+    transform: rotate(45deg);
+  }
+  .header-month-slot .monthnav > button:not(.picker-trigger) {
+    display: grid;
+    place-items: center;
+    flex: 0 0 22px;
+    width: 22px;
+    min-width: 22px;
+    min-height: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .header-actions { position: relative; flex: 0 0 auto; gap: 0; }
+  .account-menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 7px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .account-menu-toggle svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+  .account-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 7;
+    width: min(240px, calc(100vw - 32px));
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 8px 24px #3024181f;
+  }
+  .header-actions[data-menu-open="true"] .account-menu { display: grid; gap: 4px; }
+  #accountMenu #settingsOpen,
+  #accountMenu #logout,
+  #accountMenu #companionOpen {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    order: 0;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    text-align: left;
+  }
+  #accountMenu #settingsOpen span,
+  #accountMenu #companionOpen span { display: inline; }
+  #accountMenu #settingsOpen:hover,
+  #accountMenu #logout:hover,
+  #accountMenu #companionOpen:hover { background: var(--bg); }
+  #accountMenu .companion-settings { grid-template-columns: auto minmax(0, 1fr); }
+  #accountMenu .companion-settings img { flex: 0 0 20px; }
+  #accountMenu .companion-settings span { overflow-wrap: anywhere; }
+  #dashboard > .top { display: contents; }
+  #dashboard {
+    padding: 10px clamp(17px, 6vw, 25px) calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  #dashboard[data-view="analytics"] { padding-top: 10px; }
+  #dashboard[data-view="history"] {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  #dashboard[data-view="overview"] .dashboard-actions {
+    display: block;
+    width: 100%;
+    margin-top: 15px;
+  }
+  #dashboard[data-view="overview"] .dashboard-actions #quickopen {
+    min-height: 47px;
+    border-radius: 999px;
+  }
+  #dashboard[data-view="overview"] .budget-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 19px 20px 13px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--surface);
+    box-shadow: 0 6px 18px #30241812;
+  }
+  #dashboard[data-view="overview"] .budget-card {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #dashboard[data-view="overview"] .budget-card.month-budget {
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  #dashboard[data-view="overview"] .budget-card.month-budget > strong {
+    margin: 7px 0 20px;
+    font-size: clamp(34px, 13vw, 56px);
+    font-weight: 530;
+    line-height: 1.04;
+    letter-spacing: -0.08em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #dashboard[data-view="overview"] .month-budget .budget-progress {
+    height: 8px;
+    margin: 8px 0 18px;
+    border-radius: 999px;
+  }
+  #dashboard[data-view="overview"] .month-budget .budget-card-meta {
+    margin: 0;
+    font-size: 13px;
+  }
+  #dashboard[data-view="overview"] .budget-card .smart-note {
+    margin: 10px 0 0;
+    padding-top: 9px;
+    font-size: 11px;
+    opacity: 0.76;
+  }
+  #dashboard[data-view="overview"] .budget-card .smart-note strong {
+    font-size: 12px;
+    font-weight: 550;
+  }
+  #dashboard[data-view="overview"] .budget-card.week-budget {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 57px;
+    margin: 12px -8px 0;
+    padding: 13px;
+    border: 0;
+    border-radius: 17px;
+    background: #f3ede4;
+  }
+  #dashboard[data-view="overview"] .week-budget .budget-card-heading {
+    grid-column: 1;
+    justify-content: flex-start;
+    font-size: 13px;
+  }
+  #dashboard[data-view="overview"] .week-budget .budget-card-heading img {
+    width: 16px;
+    height: 16px;
+  }
+  #dashboard[data-view="overview"] .budget-card.week-budget > strong {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    font-size: 20px;
+    font-weight: 570;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #dashboard[data-view="overview"] .week-budget .budget-progress,
+  #dashboard[data-view="overview"] .week-budget .budget-card-meta,
+  #dashboard[data-view="overview"] .week-budget .smart-note {
+    grid-column: 1 / -1;
+  }
+  #dashboard[data-view="overview"] .week-budget .budget-progress {
+    grid-row: 2;
+    height: 6px;
+    margin: 0;
+  }
+  #dashboard[data-view="overview"] .week-budget .budget-card-meta {
+    grid-row: 3;
+    margin: 0;
+    font-size: 11px;
+  }
+  #dashboard[data-view="overview"] .week-budget .smart-note {
+    grid-row: 4;
+    margin: 0;
+    padding-top: 8px;
+  }
+  #dashboard[data-view="overview"] #storyShelf { margin-block: 24px 8px; }
+  .mobile-tabs:not([hidden]) {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    width: min(100%, 478px);
+    min-height: calc(74px + env(safe-area-inset-bottom, 0px));
+    height: calc(74px + env(safe-area-inset-bottom, 0px));
+    margin: 0 auto;
+    padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: none;
+  }
+  .mobile-tabs button {
+    min-height: 54px;
+    gap: 3px;
+    padding: 5px 2px;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .mobile-tabs .mobile-tab-icon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 29px;
+    flex: 0 0 46px;
+    border-radius: 999px;
+    background: transparent;
+  }
+  .mobile-tabs .mobile-tab-icon svg { width: 20px; height: 20px; }
+  .mobile-tabs button[aria-selected="true"] {
+    color: var(--accent-ink);
+    background: transparent;
+    font-weight: 650;
+  }
+  .mobile-tabs button[aria-selected="true"] .mobile-tab-icon { background: var(--soft); }
+}
+
+@media (max-width: 360px) {
+  .brand-title { font-size: 15px !important; }
+  .header-month-slot .monthnav { max-width: 138px; }
+  .header-month-slot .monthnav > button:not(.picker-trigger) {
+    flex-basis: 20px;
+    width: 20px;
+    min-width: 20px;
+  }
+}
+
+@media (min-width: 681px) {
+  #settingsOpen span,
+  #companionOpen span { display: none; }
+}
