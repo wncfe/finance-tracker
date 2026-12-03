@@ -130,6 +130,30 @@ jobs:
           }
           capture_analytics before "$BASE_SHA"
           capture_analytics after "$HEAD_SHA"
+
+      - name: Capture History bottom spacing before and after
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          test_script="$RUNNER_TEMP/mobile-layout-browser.cjs"
+          git show "$HEAD_SHA:tests/mobile-layout-browser.cjs" > "$test_script"
+          capture_history() {
+            local label="$1"
+            local sha="$2"
+            local expectation="$3"
+            git checkout --detach --force "$sha"
+            cp "$test_script" tests/mobile-layout-browser.cjs
+            PORCELAIN_EXPECT_HISTORY_LAYOUT="$expectation" \
+              PORCELAIN_CAPTURE_DIR="artifacts/porcelain-history/$label" \
+              node tests/mobile-layout-browser.cjs
+          }
+          capture_history before "$BASE_SHA" before
+          capture_history after "$HEAD_SHA" after
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -151,6 +175,15 @@ jobs:
           path: artifacts/porcelain-overview/**/*.png
           if-no-files-found: ignore
           retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: porcelain-history-bottom-before-after
+          path: artifacts/porcelain-history/**/*.png
+          if-no-files-found: error
+          retention-days: 30
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
