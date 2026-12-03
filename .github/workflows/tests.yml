@@ -52,6 +52,35 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser-suite
+      - name: Capture overview screenshots before and after
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          test_script="$RUNNER_TEMP/porcelain-browser.cjs"
+          git show "$HEAD_SHA:tests/browser.cjs" > "$test_script"
+          capture_overview() {
+            local label="$1"
+            local sha="$2"
+            git checkout --detach --force "$sha"
+            cp "$test_script" tests/browser.cjs
+            local output_file="/tmp/overview-${label}.log"
+            npm run test:browser | tee "$output_file"
+            local snapshot_dir
+            snapshot_dir="$(sed -n 's/^.*Screenshots: //p' "$output_file" | tail -n 1)"
+            test -n "$snapshot_dir"
+            local destination="artifacts/porcelain-overview/$label"
+            mkdir -p "$destination"
+            cp "$snapshot_dir/overview-viewport-320.png" "$destination/overview-320.png"
+            cp "$snapshot_dir/overview-viewport-390.png" "$destination/overview-390.png"
+            cp "$snapshot_dir/desktop.png" "$destination/"
+          }
+          capture_overview before "$BASE_SHA"
+          capture_overview after "$HEAD_SHA"
+
       - name: Capture analytics screenshots before and after
         if: github.event_name == 'pull_request'
         env:
@@ -63,7 +92,7 @@ jobs:
           capture_analytics() {
             local label="$1"
             local sha="$2"
-            git checkout --detach "$sha"
+            git checkout --detach --force "$sha"
             local output_file="/tmp/analytics-${label}.log"
             npm run test:analytics-browser | tee "$output_file"
             local snapshot_dir
@@ -90,5 +119,12 @@ jobs:
         with:
           name: porcelain-analytics-before-after
           path: artifacts/porcelain-analytics/**/*.png
+          if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: porcelain-overview-before-after
+          path: artifacts/porcelain-overview/**/*.png
           if-no-files-found: ignore
           retention-days: 30

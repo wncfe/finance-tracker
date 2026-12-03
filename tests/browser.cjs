@@ -127,6 +127,63 @@ const assert = require("node:assert/strict");
         true,
         "dashboard overflow " + width,
       );
+      if (width === 390 || width === 320) {
+        assert.equal(await page.locator("dialog[open]").count(), 0);
+        assert.equal(await page.locator("#panel-overview").isVisible(), true);
+        assert.equal(await page.locator(".monthnav .picker-trigger").isVisible(), true);
+        assert.equal(await page.locator("#quickopen").isVisible(), true);
+        assert.equal(await page.locator("#tab-overview").getAttribute("aria-selected"), "true");
+        assert.equal(
+          await page.locator("#mobileTabs").evaluate((el) => getComputedStyle(el).position),
+          "fixed",
+        );
+        await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
+        const monthBox = await page.locator(".monthnav .picker-trigger").boundingBox();
+        const quickBox = await page.locator("#quickopen").boundingBox();
+        const tabsBox = await page.locator("#mobileTabs").boundingBox();
+        const viewport = page.viewportSize();
+        for (const [name, box] of [["month", monthBox], ["quick add", quickBox], ["tabs", tabsBox]]) {
+          assert.ok(box && box.width > 0 && box.height > 0, name + " has a visible box at " + width);
+          assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, name + " stays within viewport at " + width);
+        }
+        for (const [name, box] of [["month", monthBox], ["quick add", quickBox]]) {
+          assert.ok(box.y >= 0 && box.y + box.height <= viewport.height, name + " is fully in viewport at " + width);
+        }
+        assert.ok(tabsBox.y + tabsBox.height <= viewport.height, "tabs stay within viewport at " + width);
+        assert.equal(
+          await page.locator("#mobileTabs").evaluate((nav) => {
+            const tab = nav.querySelector("#tab-overview");
+            const r = tab.getBoundingClientRect();
+            return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("#tab-overview") === tab;
+          }),
+          true,
+          "active Overview tab receives a tap at " + width,
+        );
+        await page.screenshot({ path: dir + `/overview-viewport-${width}.png` });
+
+        await page.evaluate(() => {
+          const page = document.scrollingElement;
+          page.scrollTop = page.scrollHeight;
+        });
+        const atBottom = await page.evaluate(() => {
+          const page = document.scrollingElement;
+          return Math.abs(page.scrollTop - (page.scrollHeight - innerHeight)) <= 2;
+        });
+        assert.equal(atBottom, true, "reached overview bottom at " + width);
+        const lastOverviewButton = page.locator("#panel-overview button:not([disabled])").last();
+        const lastWeek = await lastOverviewButton.getAttribute("data-week");
+        const lastButtonBox = await lastOverviewButton.boundingBox();
+        const fixedTabsBox = await page.locator("#mobileTabs").boundingBox();
+        assert.ok(lastWeek !== null, "last available Overview button is the final week at " + width);
+        assert.ok(
+          lastButtonBox && fixedTabsBox && lastButtonBox.y + lastButtonBox.height <= fixedTabsBox.y - 4,
+          "last Overview button remains above fixed tabs at " + width,
+        );
+        await lastOverviewButton.click();
+        assert.equal(await page.locator("#weekdialog").isVisible(), true, "last Overview button opens its week at " + width);
+        await page.locator("#dismiss").click();
+        await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
+      }
       await page.locator('[data-week="1"]').click();
       assert.equal(
         await page
@@ -767,6 +824,39 @@ const assert = require("node:assert/strict");
       "Супермаркеты",
     );
     await page.locator("#quickclose").click();
+    // Default quick-add date follows today even when another month is displayed.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".monthnav .picker-trigger").click();
+    await page.locator('.picker[open] [data-value="2026-10"]').click();
+    assert.equal(await page.locator("#month").inputValue(), "2026-10");
+    const defaultDate = await page.evaluate(() => todayDate());
+    assert.notEqual(defaultDate.slice(0, 7), "2026-10");
+    const beforeDefaultDateCount = await page.evaluate(
+      (date) =>
+        state.months[date.slice(0, 7)].expenses.filter(
+          (expense) => expense.date === date && expense.amount === 25000,
+        ).length,
+      defaultDate,
+    );
+    await page.locator("#quickopen").click();
+    await page.locator("#quicktext").fill("кофе 250");
+    await page.locator("#quickparse button").click();
+    assert.equal(
+      await page.locator("#quickrows [data-field=date]").first().inputValue(),
+      defaultDate,
+    );
+    await page.locator("#quicksubmit").click();
+    await page.locator("#quickdialog").waitFor({ state: "hidden" });
+    assert.equal(
+      await page.evaluate(
+        (date) =>
+          state.months[date.slice(0, 7)].expenses.filter(
+            (expense) => expense.date === date && expense.amount === 25000,
+          ).length,
+        defaultDate,
+      ),
+      beforeDefaultDateCount + 1,
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Browser checks passed: auth, expense, reload, icons, desktop, mobile 390/360/320, next-week closure. Screenshots: " +
