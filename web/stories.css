@@ -1,14 +1,14 @@
 .theme-pine {
-  --paper: #183f36;
-  --text: #f2f7e6;
-  --accent: #d4ef89;
-  --soft: #456959;
+  --paper: #392f26;
+  --text: #fffcf7;
+  --accent: #e8c69f;
+  --soft: #695442;
 }
 .theme-lime {
-  --paper: #deedaf;
-  --text: #233b23;
-  --accent: #425f36;
-  --soft: #bccf8e;
+  --paper: #eee5d8;
+  --text: #322922;
+  --accent: #765438;
+  --soft: #dbccb8;
 }
 .theme-lilac {
   --paper: #eadff0;
@@ -58,7 +58,7 @@
 }
 .story-heading button {
   background: transparent;
-  color: var(--green);
+  color: var(--primary);
   border: 0;
   padding: 6px 0 6px 12px;
   font-size: 0.8rem;
@@ -82,7 +82,7 @@
   text-align: left;
   height: 132px;
   padding: 12px;
-  border-radius: 15px;
+  border-radius: 18px;
   background: var(--paper);
   color: var(--text);
   border: 1px solid var(--text);
@@ -97,6 +97,7 @@
   color: var(--text);
 }
 .story-card:focus-visible,
+.story-card.seen:focus-visible,
 .story-reader button:focus-visible,
 .story-reader summary:focus-visible {
   outline: 3px solid currentColor;
