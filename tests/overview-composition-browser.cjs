@@ -164,7 +164,14 @@ const path = require("node:path");
     }
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.waitForFunction(() => matchMedia("(max-width: 680px)").matches);
+      await page.waitForFunction((shouldMove) => {
+        const panel = document.querySelector("#panel-overview");
+        const action = document.querySelector("#quickopen").parentElement.parentElement;
+        const order = [...panel.children].map((node) => node.id || node.className);
+        return shouldMove
+          ? action === panel && order.indexOf("budget-cards") < order.indexOf("dashboard-actions")
+          : action === document.querySelector(".top");
+      }, expected === "after");
       await page.locator("#mobileTabs").waitFor({ state: "visible" });
       await page.locator("#storyShelf").waitFor({ state: "visible" });
       await verifyComposition(width);
@@ -232,6 +239,7 @@ const path = require("node:path");
       assert.equal(await page.evaluate(() => document.activeElement.id), "quickopen");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement.id), "storyAll");
+      await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
       const boxes = await page.evaluate(() => {
         const rect = (selector) => {
           const { x, y, width, height, bottom } = document.querySelector(selector).getBoundingClientRect();
