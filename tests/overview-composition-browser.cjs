@@ -44,7 +44,7 @@ const path = require("node:path");
       "2026-12": {
         budget: 8000000,
         weeks: [
-          { start: 1, end: 6, days: 6, limit: 1913000, closed: false },
+          { start: 1, end: 6, days: 6, limit: 3000000, closed: false },
           { start: 7, end: 13, days: 7, limit: 4000000, closed: false },
           { start: 14, end: 20, days: 7, limit: 500000, closed: false },
           { start: 21, end: 27, days: 7, limit: 300000, closed: false },
@@ -488,7 +488,7 @@ const path = require("node:path");
         }
       }
       state.months["2026-12"].budget = 8000000;
-      state.months["2026-12"].weeks[0].limit = 1913000;
+      state.months["2026-12"].weeks[0].limit = 3000000;
       await page.reload();
       await page.locator("#dashboard").waitFor({ state: "visible" });
     }
