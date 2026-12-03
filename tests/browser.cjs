@@ -110,6 +110,17 @@ const assert = require("node:assert/strict");
     await page.screenshot({ path: dir + "/desktop.png", fullPage: true });
     for (const width of [780, 390]) {
       await page.setViewportSize({ width, height: 850 });
+      await page.waitForFunction(
+        (layoutWidth) => {
+          const list = document.querySelector(".weeks-card").getBoundingClientRect();
+          const insights = document.querySelector(".week-insights").getBoundingClientRect();
+          return layoutWidth === 780
+            ? insights.x >= list.right
+            : insights.y >= list.bottom;
+        },
+        width,
+        { timeout: 5000 },
+      );
       const list = await page.locator(".weeks-card").boundingBox();
       const insights = await page.locator(".week-insights").boundingBox();
       const overviewLayout = await page.locator(".overview-details").evaluate((el) => ({
