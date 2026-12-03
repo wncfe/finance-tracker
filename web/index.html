@@ -45,13 +45,16 @@
           hidden
         >
           <button type="button" id="tab-overview" data-tab="overview">
-            Обзор
+            <span class="mobile-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6" /></svg></span>
+            <span class="mobile-tab-label">Обзор</span>
           </button>
           <button type="button" id="tab-history" data-tab="history">
-            История
+            <span class="mobile-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9 6h12M9 12h12M9 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg></span>
+            <span class="mobile-tab-label">История</span>
           </button>
           <button type="button" id="tab-analytics" data-tab="analytics">
-            Аналитика
+            <span class="mobile-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 20v-7m6 7V5m6 15v-9m6 9V8" /></svg></span>
+            <span class="mobile-tab-label">Аналитика</span>
           </button>
         </nav>
         <button
@@ -115,8 +118,9 @@
           /><button id="next" aria-label="Следующий месяц">→</button>
         </div>
         <div class="dashboard-actions">
-          <button id="quickopen" class="primary" aria-label="Добавить расход">＋<span> Расход</span></button>
+          <button id="quickopen" class="primary" aria-label="Добавить расход">＋<span class="quick-label-desktop"> Расход</span><span class="quick-label-mobile">Добавить расход</span></button>
         </div>
+        <span id="quickAddDesktopSlot" hidden></span>
       </div>
       <div class="layout">
         <section>
@@ -125,6 +129,7 @@
               <div class="story-heading"><h2 id="storyShelfTitle">Для тебя</h2><button id="storyAll" type="button">Все истории ↗</button></div>
               <div class="story-feed" id="storyFeed"></div>
             </section>
+            <span id="overviewStoriesDesktopSlot" hidden></span>
             <div class="budget-cards">
               <article class="budget-card month-budget">
                 <div class="budget-card-heading">
@@ -151,6 +156,8 @@
                 </p>
               </article>
             </div>
+            <span id="overviewQuickAddMobileSlot" hidden></span>
+            <span id="overviewStoriesMobileSlot" hidden></span>
             <div class="overview-details">
               <section class="weeks-card" aria-labelledby="weeksTitle">
                 <div class="weeks-card-heading">
