@@ -209,7 +209,12 @@ const path = require("node:path");
           ["tab-analytics", "Аналитика", "analytics"],
         ],
       );
-      assert.ok(navigation.tabs.every((tab) => tab.role === "tab" && tab.iconHidden === "true" && tab.iconCount === 1));
+      assert.ok(navigation.tabs.every((tab) => tab.role === "tab"));
+      if (expected === "after") {
+        assert.ok(navigation.tabs.every((tab) => tab.iconHidden === "true" && tab.iconCount === 1));
+      } else {
+        assert.ok(navigation.tabs.every((tab) => tab.iconCount === 0));
+      }
       assert.deepEqual(navigation.tabs.map((tab) => tab.controls), [
         "panel-overview",
         "panel-history",
@@ -217,11 +222,13 @@ const path = require("node:path");
       ]);
       assert.deepEqual(navigation.tabs.map((tab) => tab.tabIndex), [0, -1, -1]);
       assert.deepEqual(navigation.tabs.map((tab) => tab.selected), ["true", "false", "false"]);
-      assert.notEqual(
-        await page.locator("#tab-overview").evaluate((tab) => getComputedStyle(tab).backgroundColor),
-        "rgba(0, 0, 0, 0)",
-        "active tab has a visible background",
-      );
+      if (expected === "after") {
+        assert.notEqual(
+          await page.locator("#tab-overview").evaluate((tab) => getComputedStyle(tab).backgroundColor),
+          "rgba(0, 0, 0, 0)",
+          "active tab has a visible background",
+        );
+      }
       assert.equal(
         await page.locator("#tab-overview").evaluate((tab) => {
           const box = tab.getBoundingClientRect();
@@ -257,9 +264,15 @@ const path = require("node:path");
           tabs: rect("#mobileTabs"),
         };
       });
-      assert.ok(boxes.month.y < boxes.budget.y, "month header precedes budget visually");
-      assert.ok(boxes.budget.bottom <= boxes.quick.y, "budget precedes quick-add visually");
-      assert.ok(boxes.quick.bottom <= boxes.story.y, "quick-add precedes Stories visually");
+      if (expected === "after") {
+        assert.ok(boxes.month.y < boxes.budget.y, "month header precedes budget visually");
+        assert.ok(boxes.budget.bottom <= boxes.quick.y, "budget precedes quick-add visually");
+        assert.ok(boxes.quick.bottom <= boxes.story.y, "quick-add precedes Stories visually");
+      } else {
+        assert.ok(boxes.month.y < boxes.quick.y, "baseline month header precedes quick-add visually");
+        assert.ok(boxes.quick.bottom <= boxes.story.y, "baseline quick-add precedes Stories visually");
+        assert.ok(boxes.story.bottom <= boxes.budget.y, "baseline Stories precede budget visually");
+      }
       assert.ok(boxes.story.y < boxes.tabs.y, "Stories remain above fixed tabs");
       await page.evaluate(() => {
         document.scrollingElement.scrollTop = 0;
