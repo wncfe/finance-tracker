@@ -824,6 +824,33 @@ const assert = require("node:assert/strict");
       "Супермаркеты",
     );
     await page.locator("#quickclose").click();
+    // Default quick-add date follows today even when another month is displayed.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".monthnav .picker-trigger").click();
+    await page.locator('.picker[open] [data-value="2026-10"]').click();
+    assert.equal(await page.locator("#month").inputValue(), "2026-10");
+    const beforeDefaultDateCount = await page.evaluate(() =>
+      state.months["2026-11"].expenses.filter(
+        (expense) => expense.date === "2026-11-27" && expense.amount === 25000,
+      ).length,
+    );
+    await page.locator("#quickopen").click();
+    await page.locator("#quicktext").fill("кофе 250");
+    await page.locator("#quickparse button").click();
+    assert.equal(
+      await page.locator("#quickrows [data-field=date]").first().inputValue(),
+      "2026-11-27",
+    );
+    await page.locator("#quicksubmit").click();
+    await page.locator("#quickdialog").waitFor({ state: "hidden" });
+    assert.equal(
+      await page.evaluate(() =>
+        state.months["2026-11"].expenses.filter(
+          (expense) => expense.date === "2026-11-27" && expense.amount === 25000,
+        ).length,
+      ),
+      beforeDefaultDateCount + 1,
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Browser checks passed: auth, expense, reload, icons, desktop, mobile 390/360/320, next-week closure. Screenshots: " +
