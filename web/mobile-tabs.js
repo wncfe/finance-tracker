@@ -5,6 +5,31 @@
     tabs = [...nav.querySelectorAll("[data-tab]")],
     panels = [...document.querySelectorAll("[data-nav-panel]")];
   let current = "overview";
+  const quickActions = document.querySelector(".dashboard-actions"),
+    storyShelf = $("storyShelf"),
+    desktopQuickSlot = $("quickAddDesktopSlot"),
+    mobileQuickSlot = $("overviewQuickAddMobileSlot"),
+    desktopStorySlot = $("overviewStoriesDesktopSlot"),
+    mobileStorySlot = $("overviewStoriesMobileSlot");
+  function moveBeforeSlot(node, slot) {
+    if (!node || !slot || slot.previousElementSibling === node) return;
+    const active = node.contains(document.activeElement)
+      ? document.activeElement
+      : null;
+    slot.before(node);
+    active?.focus({ preventScroll: true });
+  }
+  function placeOverviewForViewport() {
+    const compactOverview = media.matches && current === "overview";
+    moveBeforeSlot(
+      quickActions,
+      compactOverview ? mobileQuickSlot : desktopQuickSlot,
+    );
+    moveBeforeSlot(
+      storyShelf,
+      compactOverview ? mobileStorySlot : desktopStorySlot,
+    );
+  }
   function sync() {
     nav.hidden = false;
     nav.setAttribute("role", "tablist");
@@ -28,6 +53,7 @@
       }
     }
     $("dashboard").dataset.view = current;
+    placeOverviewForViewport();
     document.dispatchEvent(new Event("finance-navigation"));
   }
   function choose(tab) {
