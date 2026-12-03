@@ -52,10 +52,43 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser-suite
+      - name: Capture analytics screenshots before and after
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          capture_analytics() {
+            local label="$1"
+            local sha="$2"
+            git checkout --detach "$sha"
+            local output_file="/tmp/analytics-${label}.log"
+            npm run test:analytics-browser | tee "$output_file"
+            local snapshot_dir
+            snapshot_dir="$(sed -n 's/^.*Screenshots: //p' "$output_file" | tail -n 1)"
+            test -n "$snapshot_dir"
+            local destination="artifacts/porcelain-analytics/$label"
+            mkdir -p "$destination"
+            cp "$snapshot_dir/analytics-320.png" "$destination/"
+            cp "$snapshot_dir/analytics-390.png" "$destination/"
+            cp "$snapshot_dir/pace-320.png" "$destination/"
+            cp "$snapshot_dir/pace-390.png" "$destination/"
+          }
+          capture_analytics before "$BASE_SHA"
+          capture_analytics after "$HEAD_SHA"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: financial-stories-v2-review-screenshots
           path: artifacts/stories-v2/*.png
+          if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: porcelain-analytics-before-after
+          path: artifacts/porcelain-analytics/**/*.png
           if-no-files-found: ignore
           retention-days: 30
