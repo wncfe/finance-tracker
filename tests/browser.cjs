@@ -141,13 +141,18 @@ const assert = require("node:assert/strict");
     }
     for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      assert.equal(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-        true,
-        "dashboard overflow " + width,
-      );
+      const overflow = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        viewport: innerWidth,
+        offenders: [...document.body.querySelectorAll("*")]
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "", left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: (el.textContent || "").trim().slice(0, 60) };
+          })
+          .filter((item) => item.width && (item.left < 0 || item.right > innerWidth))
+          .slice(-20),
+      }));
+      assert.ok(overflow.width <= overflow.viewport, "dashboard overflow " + width + " " + JSON.stringify(overflow));
       if (width === 390 || width === 320) {
         assert.equal(await page.locator("dialog[open]").count(), 0);
         assert.equal(await page.locator("#panel-overview").isVisible(), true);
