@@ -237,11 +237,7 @@ const path = require("node:path");
         ],
       );
       assert.ok(navigation.tabs.every((tab) => tab.role === "tab"));
-      if (expected === "after") {
-        assert.ok(navigation.tabs.every((tab) => tab.iconHidden === "true" && tab.iconCount === 1));
-      } else {
-        assert.ok(navigation.tabs.every((tab) => tab.iconCount === 0));
-      }
+      assert.ok(navigation.tabs.every((tab) => tab.iconHidden === "true" && tab.iconCount === 1));
       assert.deepEqual(navigation.tabs.map((tab) => tab.controls), [
         "panel-overview",
         "panel-history",
@@ -250,11 +246,22 @@ const path = require("node:path");
       assert.deepEqual(navigation.tabs.map((tab) => tab.tabIndex), [0, -1, -1]);
       assert.deepEqual(navigation.tabs.map((tab) => tab.selected), ["true", "false", "false"]);
       if (expected === "after") {
-        assert.notEqual(
+        assert.equal(
           await page.locator("#tab-overview").evaluate((tab) => getComputedStyle(tab).backgroundColor),
           "rgba(0, 0, 0, 0)",
-          "active tab has a visible background",
+          "the active tab button stays transparent",
         );
+        const activeIcon = await page.locator("#tab-overview .mobile-tab-icon").evaluate((icon) => {
+          const rect = icon.getBoundingClientRect();
+          return {
+            background: getComputedStyle(icon).backgroundColor,
+            width: rect.width,
+            height: rect.height,
+          };
+        });
+        assert.notEqual(activeIcon.background, "rgba(0, 0, 0, 0)", "active icon pill is visible");
+        assert.equal(activeIcon.width, 46);
+        assert.equal(activeIcon.height, 29);
       }
       assert.equal(
         await page.locator("#tab-overview").evaluate((tab) => {
