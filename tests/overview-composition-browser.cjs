@@ -153,7 +153,7 @@ const path = require("node:path");
       }));
     const verifyComposition = async (width) => {
       const actual = await readComposition();
-      const mobileComposition = expected === "after" && width <= 680;
+      const mobileComposition = width <= 680;
       assert.deepEqual(
         actual.order,
         mobileComposition
@@ -176,14 +176,14 @@ const path = require("node:path");
     }
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
-      await page.waitForFunction((shouldMove) => {
-        const panel = document.querySelector("#panel-overview");
-        const action = document.querySelector("#quickopen").parentElement.parentElement;
-        const order = [...panel.children].map((node) => node.id || node.className);
-        return shouldMove
+      await page.waitForFunction(() => {
+        const panel = document.querySelector("#panel-overview"),
+          action = document.querySelector("#quickopen").parentElement.parentElement,
+          order = [...panel.children].map((node) => node.id || node.className);
+        return matchMedia("(max-width: 680px)").matches
           ? action === panel && order.indexOf("budget-cards") < order.indexOf("dashboard-actions")
           : action === document.querySelector(".top");
-      }, expected === "after");
+      });
       await page.locator("#mobileTabs").waitFor({ state: "visible" });
       await page.locator("#storyShelf").waitFor({ state: "visible" });
       await verifyComposition(width);
