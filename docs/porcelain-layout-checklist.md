@@ -13,7 +13,7 @@ Baseline: `main` at `814034d26eb4819e6188548bde6d1a9f9e027393` (palette PR #8). 
 
 ## Acceptance
 
-- At 320 and 390 CSS px, the month control and standard quick-add button remain fully reachable, the two budget summaries read as one group, and no horizontal overflow or bottom-tab overlap occurs.
+- At 320 and 390 CSS px, capture a full viewport with the month control, standard quick-add button, and fixed bottom tabs visible while dialogs are closed. The two budget summaries read as one group, with no horizontal overflow or tab overlap. At the bottom of each viewport, the final Overview week button stays above the tabs and opens its week when clicked.
 - The active navigation tab is visibly selected; labels and tab order stay unchanged; the bottom bar respects safe-area insets.
 - Desktop layout and the internal History and Analytics layouts remain unchanged.
 - On the same synthetic browser fixture and fixed date, compare main and branch at 320, 390, and desktop. Recheck month → open/closed week; quick add from a different displayed month and its stored date; History colors/donut/filter/edit/return; Analytics periods/category/calendar/detail/return; Stories source/detail/return.
