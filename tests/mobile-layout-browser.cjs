@@ -282,12 +282,20 @@ const path = require("node:path");
     }
 
     await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.waitForFunction(() => {
+      const month = document.querySelector(".monthnav"),
+        desktopSlot = document.querySelector("#monthDesktopSlot"),
+        settings = document.querySelector("#settingsOpen");
+      return !matchMedia("(max-width: 680px)").matches &&
+        desktopSlot.previousElementSibling === month &&
+        !document.querySelector("#accountMenu").contains(settings);
+    });
     await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
     await page.locator("#tab-overview").click();
     const desktop = await page.evaluate(() => ({
       navPosition: getComputedStyle(document.querySelector("#mobileTabs")).position,
-      monthInDesktopSlot: document.querySelector("#monthDesktopSlot .monthnav") !== null,
-      monthInHeader: document.querySelector("#monthHeaderSlot .monthnav") !== null,
+      monthInDesktopSlot: document.querySelector("#monthDesktopSlot").previousElementSibling === document.querySelector(".monthnav"),
+      monthInHeader: document.querySelector("#monthHeaderSlot").contains(document.querySelector(".monthnav")),
       menuToggleDisplay: getComputedStyle(document.querySelector("#accountMenuToggle")).display,
       overflow: document.documentElement.scrollWidth <= innerWidth,
     }));
