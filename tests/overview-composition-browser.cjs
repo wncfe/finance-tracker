@@ -57,6 +57,7 @@ const path = require("node:path");
     userCategories: [],
   };
   let authenticated = true;
+  let savedAction = null;
   const assetRoot = path.resolve("web");
   const server = createServer(async (req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
@@ -99,6 +100,13 @@ const path = require("node:path");
     await page.route("**/api/**", (route) => {
       const endpoint = new URL(route.request().url()).pathname;
       if (endpoint === "/api/logout") authenticated = false;
+      if (endpoint === "/api/action") {
+        savedAction = route.request().postDataJSON();
+        return route.fulfill({
+          status: 200,
+          json: { login: "porcelain-synthetic-review", state, revision: 2, today: "2026-12-02", timeZone: "Asia/Yekaterinburg" },
+        });
+      }
       const guest = endpoint === "/api/state" && !authenticated;
       return route.fulfill({
         status: guest ? 401 : 200,
@@ -285,6 +293,22 @@ const path = require("node:path");
         });
       }
     }
+    await page.locator(".monthnav .picker-trigger").click();
+    await page.locator('.picker[open] [data-value="2026-11"]').click();
+    assert.equal(await page.locator("#month").inputValue(), "2026-11");
+    await page.locator("#quickopen").click();
+    await page.locator("#quicktext").fill("кофе 250");
+    await page.locator("#quickparse button").click();
+    const quickDate = page.locator('#quickrows [data-field="date"]');
+    await quickDate.waitFor({ state: "visible" });
+    assert.equal(await quickDate.inputValue(), "2026-12-02");
+    assert.equal(await page.locator("#quicksubmit").isEnabled(), true);
+    await page.locator("#quicksubmit").click();
+    await page.locator("#quickdialog").waitFor({ state: "hidden" });
+    assert.equal(savedAction.action.month, "2026-11");
+    assert.equal(savedAction.action.items[0].date, "2026-12-02");
+    assert.equal(savedAction.action.items[0].amount, 25000);
+    assert.equal(await page.locator("dialog[open]").count(), 0);
     assert.deepEqual(errors, []);
     console.log(
       "Overview composition checks passed (" +
