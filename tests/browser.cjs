@@ -685,13 +685,18 @@ const assert = require("node:assert/strict");
     );
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      assert.equal(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-        true,
-        "analytics overflow " + width,
-      );
+      const analyticsOverflow = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        viewport: innerWidth,
+        offenders: [...document.body.querySelectorAll("*")]
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "", left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: (el.textContent || "").trim().slice(0, 60) };
+          })
+          .filter((item) => item.width && (item.left < 0 || item.right > innerWidth))
+          .slice(-20),
+      }));
+      assert.ok(analyticsOverflow.width <= analyticsOverflow.viewport, "analytics overflow " + width + " " + JSON.stringify(analyticsOverflow));
     }
     // The same three sections are available at both viewport sizes.
     await page.setViewportSize({ width: 390, height: 844 });
