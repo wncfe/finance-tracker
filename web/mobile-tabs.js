@@ -33,6 +33,14 @@
     slot.before(node);
     active?.focus({ preventScroll: true });
   }
+  function moveIntoSlot(node, slot) {
+    if (!node || !slot || node.parentElement === slot) return;
+    const active = node.contains(document.activeElement)
+      ? document.activeElement
+      : null;
+    slot.append(node);
+    active?.focus({ preventScroll: true });
+  }
   function closeAccountMenu(returnFocus = false) {
     if (!headerActions || !accountMenuToggle) return;
     delete headerActions.dataset.menuOpen;
@@ -50,10 +58,8 @@
   function placeResponsiveElements() {
     const mobile = media.matches;
     const compactOverview = mobile && current === "overview";
-    moveBeforeSlot(
-      monthNav,
-      mobile && !dashboard.hidden ? monthHeaderSlot : monthDesktopSlot,
-    );
+    if (mobile && !dashboard.hidden) moveIntoSlot(monthNav, monthHeaderSlot);
+    else moveBeforeSlot(monthNav, monthDesktopSlot);
     if (mobile) {
       accountControls.forEach((node, index) => {
         const next = accountMenu.children[index] || null;
