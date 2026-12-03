@@ -83,11 +83,21 @@ function updateOverviewRemainders() {
   ]) {
     const element = $(id);
     const exact = money(value);
-    element.textContent = compact ? moneyWholeRubles(value) : exact;
+    const display = compact ? moneyWholeRubles(value) : exact;
+    element.textContent = display;
     if (compact) {
+      const length = Array.from(display).length;
+      const base = id === "balance"
+        ? Math.min(56, Math.max(34, window.innerWidth * 0.13))
+        : 20;
+      const shrinkPerExtra = id === "balance" ? 2.5 : 1;
+      const minSize = id === "balance" ? 22 : 18;
+      const size = Math.max(minSize, base - Math.max(0, length - 8) * shrinkPerExtra);
+      element.style.setProperty("--overview-remainder-size", `${size}px`);
       element.setAttribute("aria-label", `Точный остаток ${label}: ${exact}`);
       element.title = `Точное значение: ${exact}`;
     } else {
+      element.style.removeProperty("--overview-remainder-size");
       element.removeAttribute("aria-label");
       element.removeAttribute("title");
     }
@@ -95,6 +105,7 @@ function updateOverviewRemainders() {
 }
 document.addEventListener("finance-navigation", updateOverviewRemainders);
 document.addEventListener("finance-viewport-change", updateOverviewRemainders);
+window.addEventListener("resize", updateOverviewRemainders, { passive: true });
 const signedRubles = (n) =>
   `${n > 0 ? "+" : n < 0 ? "−" : ""}${money(Math.abs(n))}`;
 const monthWithDay = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });

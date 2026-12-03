@@ -42,9 +42,9 @@ const path = require("node:path");
         expenses: expenses.filter((item) => item.date.startsWith("2026-11")),
       },
       "2026-12": {
-        budget: 987654321987,
+        budget: 8000000,
         weeks: [
-          { start: 1, end: 6, days: 6, limit: 123456789012, closed: false },
+          { start: 1, end: 6, days: 6, limit: 1913000, closed: false },
           { start: 7, end: 13, days: 7, limit: 4000000, closed: false },
           { start: 14, end: 20, days: 7, limit: 500000, closed: false },
           { start: 21, end: 27, days: 7, limit: 300000, closed: false },
@@ -169,6 +169,95 @@ const path = require("node:path");
       }
     };
 
+    const readBudgetGeometry = () =>
+      page.evaluate(() => {
+        const normalizedText = (value) =>
+          value.replace(/[\u00a0\u202f]/g, " ").replace(/\s+/g, " ").trim();
+        const readAmount = (element, container) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const lines = [...range.getClientRects()];
+          const text = range.getBoundingClientRect();
+          const bounds = container.getBoundingClientRect();
+          return {
+            text: normalizedText(element.innerText),
+            lineCount: lines.length,
+            whiteSpace: getComputedStyle(element).whiteSpace,
+            fontSize: parseFloat(getComputedStyle(element).fontSize),
+            fits: text.left >= bounds.left - 1 && text.right <= bounds.right + 1,
+            rect: { left: text.left, right: text.right, top: text.top, bottom: text.bottom },
+          };
+        };
+        const monthElement = document.querySelector("#balance");
+        const weekElement = document.querySelector("#weekBalance");
+        const icon = document
+          .querySelector(".week-budget .budget-card-heading img")
+          .getBoundingClientRect();
+        const weekRange = document.createRange();
+        weekRange.selectNodeContents(weekElement);
+        const weekText = weekRange.getBoundingClientRect();
+        const overlaps = (a, b) =>
+          a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        return {
+          month: readAmount(monthElement, document.querySelector(".month-budget")),
+          week: {
+            ...readAmount(weekElement, document.querySelector(".week-budget")),
+            iconOverlap: overlaps(icon, weekText),
+          },
+        };
+      });
+    const assertBudgetGeometry = async (monthText, weekText) => {
+      const geometry = await readBudgetGeometry();
+      assert.equal(geometry.month.text, monthText, "full grouped month amount");
+      assert.equal(geometry.week.text, weekText, "full grouped week amount");
+      for (const [name, amount] of Object.entries(geometry)) {
+        assert.equal(amount.whiteSpace, "nowrap", name + " amount does not wrap");
+        assert.equal(amount.lineCount, 1, name + " amount stays on one line");
+        assert.equal(amount.fits, true, name + " amount fits inside its card");
+      }
+      assert.equal(geometry.week.iconOverlap, false, "week amount clears the calendar icon");
+      return geometry;
+    };
+    const verifyMonthSelector = async (width) => {
+      const trigger = page.locator("#monthHeaderSlot .monthnav .picker-trigger");
+      assert.equal(await trigger.locator(".picker-month-label").innerText(), "Декабрь");
+      assert.equal(await trigger.locator(".picker-month-name").innerText(), "Декабрь");
+      assert.match(await trigger.getAttribute("aria-label"), /Декабрь 2026/);
+      assert.equal(
+        await trigger.locator(".picker-month-year").evaluate((element) => getComputedStyle(element).display),
+        "none",
+        "year stays in the accessible label and picker dialog",
+      );
+      const arrows = await page.evaluate(() =>
+        ["prev", "next"].map((id) => {
+          const element = document.getElementById(id);
+          const rect = element.getBoundingClientRect();
+          const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return {
+            id,
+            width: rect.width,
+            height: rect.height,
+            hit: target?.closest("#" + id) === element,
+          };
+        }),
+      );
+      for (const arrow of arrows) {
+        assert.ok(arrow.width >= 28, arrow.id + " month arrow keeps a reachable width");
+        assert.ok(arrow.height >= 36, arrow.id + " month arrow keeps a reachable height");
+        assert.equal(arrow.hit, true, arrow.id + " month arrow receives a hit-test");
+      }
+      await page.locator("#prev").click();
+      assert.equal(await trigger.locator(".picker-month-label").innerText(), "Ноябрь");
+      assert.match(await trigger.getAttribute("aria-label"), /Ноябрь 2026/);
+      await page.locator("#next").click();
+      assert.equal(await trigger.locator(".picker-month-label").innerText(), "Декабрь");
+      await trigger.click();
+      assert.equal(await page.locator(".picker[open] .picker-head strong").innerText(), "2026");
+      await page.locator(".picker[open] .picker-cancel").click();
+      assert.equal(await page.locator("dialog[open]").count(), 0);
+      console.log("Month selector geometry passed at " + width + "px");
+    };
+
     await verifyComposition(1440);
     if (captureDir) {
       await fs.mkdir(captureDir, { recursive: true });
@@ -202,9 +291,11 @@ const path = require("node:path");
         assert.equal(headerState.monthCount, 1);
         assert.equal(headerState.monthInHeader, true);
         assert.equal(headerState.monthInDesktopSlot, false);
-        assert.equal(headerState.headerHeight, 78);
+        assert.equal(headerState.headerHeight, width <= 370 ? 84 : 78);
         assert.equal(headerState.menuLabel, "Дополнительные действия");
         assert.equal(headerState.menuControlsUnique, true);
+        await verifyMonthSelector(width);
+        await assertBudgetGeometry("18 240 ₽", "5 430 ₽");
       }
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -370,6 +461,36 @@ const path = require("node:path");
           path: path.join(captureDir, "overview-" + width + ".png"),
         });
       }
+    }
+    if (expected === "after") {
+      state.months["2026-12"].budget = 987654321987;
+      state.months["2026-12"].weeks[0].limit = 123456789012;
+      await page.reload();
+      await page.locator("#dashboard").waitFor({ state: "visible" });
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await verifyComposition(width);
+        const geometry = await readBudgetGeometry();
+        assert.match(geometry.month.text, /^\d{1,3}(?: \d{3})+ ₽$/);
+        assert.match(geometry.week.text, /^\d{1,3}(?: \d{3})+ ₽$/);
+        assert.ok(geometry.month.fontSize < 40, "billion-scale month amount adapts to fit");
+        assert.ok(geometry.week.fontSize <= 20, "billion-scale week amount adapts to fit");
+        for (const [name, amount] of Object.entries(geometry)) {
+          assert.equal(amount.whiteSpace, "nowrap", name + " stress amount does not wrap");
+          assert.equal(amount.lineCount, 1, name + " stress amount stays on one line");
+          assert.equal(amount.fits, true, name + " stress amount fits its card");
+        }
+        assert.equal(geometry.week.iconOverlap, false, "stress amount clears week calendar icon");
+        if (captureDir) {
+          await page.screenshot({
+            path: path.join(captureDir, "overview-stress-" + width + ".png"),
+          });
+        }
+      }
+      state.months["2026-12"].budget = 8000000;
+      state.months["2026-12"].weeks[0].limit = 1913000;
+      await page.reload();
+      await page.locator("#dashboard").waitFor({ state: "visible" });
     }
     for (const [width, height] of [[320, 640], [390, 700]]) {
       await page.setViewportSize({ width, height });
