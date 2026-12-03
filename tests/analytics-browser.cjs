@@ -141,6 +141,13 @@ const assert = require("node:assert/strict");
       "true",
     );
     await page.setViewportSize({ width: 390, height: 1000 });
+    if (await page.locator("#accountMenuToggle").count()) {
+      await page.waitForFunction(() =>
+        matchMedia("(max-width: 680px)").matches &&
+        document.querySelector("#accountMenu").contains(document.querySelector("#settingsOpen")),
+      );
+      await page.locator("#accountMenuToggle").click();
+    }
     await page.locator("#settingsOpen").click();
     assert.equal(await page.locator("#panel-budget").isVisible(), true);
     await page.setViewportSize({ width: 1440, height: 1000 });
