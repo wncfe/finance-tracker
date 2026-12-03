@@ -189,6 +189,13 @@ const path = require("node:path");
       true,
     );
     await page.keyboard.press("Escape");
+    if (await page.locator("#accountMenuToggle").count()) {
+      await page.waitForFunction(() =>
+        matchMedia("(max-width: 680px)").matches &&
+        document.querySelector("#accountMenu").contains(document.querySelector("#logout")),
+      );
+      await page.locator("#accountMenuToggle").click();
+    }
     await page.locator("#logout").click();
     await page.locator("#auth").waitFor({ state: "visible" });
     authenticated = true;

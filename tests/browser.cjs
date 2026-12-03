@@ -78,6 +78,41 @@ const assert = require("node:assert/strict");
       await page.locator("#history").textContent(),
       /Супермаркеты <тест>/,
     );
+
+    await page.setViewportSize({ width: 390, height: 850 });
+    await page.waitForFunction(() => matchMedia("(max-width: 680px)").matches);
+    const serverToday = await page.evaluate(async () =>
+      (await (await fetch("/api/config")).json()).today,
+    );
+    assert.equal(serverToday, "2026-12-31");
+    assert.equal(await page.locator("#month").inputValue(), "2026-11");
+    await page.locator("#quickopen").click();
+    await page.locator("#quicktext").fill("кофе 250");
+    await page.locator("#quickparse button").click();
+    const quickCoffee = page.locator("#quickrows [data-row]").first();
+    assert.equal(
+      await quickCoffee.locator('[data-field="amount"]').inputValue(),
+      "250",
+    );
+    assert.equal(
+      await quickCoffee.locator('[data-field="date"]').inputValue(),
+      serverToday,
+      "quick input without a date uses today even while another month is displayed",
+    );
+    assert.equal(
+      await quickCoffee.locator('[data-field="category"]').inputValue(),
+      "Кофейни",
+    );
+    await saveExpense();
+    const savedState = await page.evaluate(async () =>
+      (await (await fetch("/api/state")).json()).state,
+    );
+    assert.ok(
+      savedState.months["2026-12"].expenses.some(
+        (expense) => expense.date === serverToday && expense.amount === 25000,
+      ),
+      "the expense is stored on the parsed date in the correct month",
+    );
     let releaseSession;
     const sessionGate = new Promise((resolve) => (releaseSession = resolve));
     let sessionRequested;
@@ -141,13 +176,18 @@ const assert = require("node:assert/strict");
     }
     for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      assert.equal(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-        true,
-        "dashboard overflow " + width,
-      );
+      const overflow = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        viewport: innerWidth,
+        offenders: [...document.body.querySelectorAll("*")]
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "", left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: (el.textContent || "").trim().slice(0, 60) };
+          })
+          .filter((item) => item.width && (item.left < 0 || item.right > innerWidth))
+          .slice(-20),
+      }));
+      assert.ok(overflow.width <= overflow.viewport, "dashboard overflow " + width + " " + JSON.stringify(overflow));
       if (width === 390 || width === 320) {
         assert.equal(await page.locator("dialog[open]").count(), 0);
         assert.equal(await page.locator("#panel-overview").isVisible(), true);
@@ -487,7 +527,12 @@ const assert = require("node:assert/strict");
         .length,
       1,
     );
-    assert.equal(result.state.months["2026-12"].expenses[0].amount, 85050);
+    assert.ok(
+      result.state.months["2026-12"].expenses.some(
+        (expense) => expense.date === "2026-12-01" && expense.amount === 85050,
+      ),
+      "the December batch expense remains stored on its explicit date",
+    );
     await page.locator("#quickopen").click();
     await page.locator("#quickrules").evaluate((el) => (el.open = true));
     assert.match(await page.locator("#rulelist").textContent(), /кофе/);
@@ -680,13 +725,32 @@ const assert = require("node:assert/strict");
     );
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      assert.equal(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-        true,
-        "analytics overflow " + width,
-      );
+      await page.waitForFunction((layoutWidth) => {
+        const mobile = layoutWidth <= 680,
+          month = document.querySelector(".monthnav"),
+          mobileSlot = document.querySelector("#monthHeaderSlot"),
+          desktopSlot = document.querySelector("#monthDesktopSlot"),
+          settings = document.querySelector("#settingsOpen"),
+          accountMenu = document.querySelector("#accountMenu");
+        if (!mobileSlot || !desktopSlot || !settings || !accountMenu)
+          return matchMedia("(max-width: 680px)").matches === mobile;
+        return matchMedia("(max-width: 680px)").matches === mobile &&
+          (mobile
+            ? mobileSlot.contains(month) && accountMenu.contains(settings)
+            : desktopSlot.previousElementSibling === month && !accountMenu.contains(settings));
+      }, width);
+      const analyticsOverflow = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        viewport: innerWidth,
+        offenders: [...document.body.querySelectorAll("*")]
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return { tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "", left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: (el.textContent || "").trim().slice(0, 60) };
+          })
+          .filter((item) => item.width && (item.left < 0 || item.right > innerWidth))
+          .slice(-20),
+      }));
+      assert.ok(analyticsOverflow.width <= analyticsOverflow.viewport, "analytics overflow " + width + " " + JSON.stringify(analyticsOverflow));
     }
     // The same three sections are available at both viewport sizes.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -713,10 +777,20 @@ const assert = require("node:assert/strict");
       await page.locator("#quickdialog").waitFor({ state: "visible" });
       await page.locator("#quickclose").click();
     }
+    const hasAccountMenu = (await page.locator("#accountMenuToggle").count()) > 0;
+    if (hasAccountMenu) {
+      await page.locator("#accountMenuToggle").click();
+      assert.equal(await page.locator("#accountMenuToggle").getAttribute("aria-expanded"), "true");
+    }
     await page.locator("#settingsOpen").click();
     assert.equal(await page.locator("#panel-budget").isVisible(), true);
     assert.equal(await page.locator("#merchantOpen").isVisible(), true);
-    await page.locator("#settingsOpen").focus();
+    if (hasAccountMenu) {
+      assert.equal(await page.evaluate(() => document.activeElement.id), "accountMenuToggle");
+      await page.locator("#accountMenuToggle").focus();
+    } else {
+      await page.locator("#settingsOpen").focus();
+    }
     const tabStops = [];
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press("Tab");

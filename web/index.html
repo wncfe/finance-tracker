@@ -33,11 +33,23 @@
   </head>
   <body>
     <header>
-      <a class="brand" href="/"
-        >≋ <span>По неделям<small>Личный бюджет</small></span></a
-      >
+      <a class="brand" href="/" aria-label="По неделям">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19v-4m7 4v-8m7 8V5" stroke-width="2.6" /></svg></span>
+        <span class="brand-title">По неделям<small>Личный бюджет</small></span>
+      </a>
+      <div id="monthHeaderSlot" class="header-month-slot"></div>
       <div class="header-actions">
-        <button id="settingsOpen" type="button" aria-label="Настройки" title="Настройки">⚙</button>
+        <span id="desktopSettingsSlot" hidden></span>
+        <button
+          id="accountMenuToggle"
+          class="account-menu-toggle"
+          type="button"
+          aria-label="Дополнительные действия"
+          aria-expanded="false"
+          aria-controls="accountMenu"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>
+        </button>
         <nav
           id="mobileTabs"
           class="mobile-tabs"
@@ -57,15 +69,15 @@
             <span class="mobile-tab-label">Аналитика</span>
           </button>
         </nav>
-        <button
-          id="companionOpen"
-          class="companion-settings"
-          hidden
-          aria-label="Настройки Android"
-          title="Android"
-        >
-          <img src="/icons/phone.svg" alt="" width="20" height="20" /></button
-        ><button id="logout" hidden>Выйти</button>
+        <span id="desktopCompanionSlot" hidden></span>
+        <span id="desktopLogoutSlot" hidden></span>
+        <div id="accountMenu" class="account-menu" role="group" aria-label="Настройки и аккаунт">
+          <button id="settingsOpen" type="button" aria-label="Настройки" title="Настройки">⚙ <span>Настройки</span></button>
+          <button id="companionOpen" class="companion-settings" type="button" hidden aria-label="Настройки Android" title="Android">
+            <img src="/icons/phone.svg" alt="" width="20" height="20" /><span>Устройство Android</span>
+          </button>
+          <button id="logout" type="button" hidden>Выйти</button>
+        </div>
       </div>
     </header>
     <main id="sessionLoading" aria-busy="true">
@@ -117,6 +129,7 @@
             aria-label="Месяц"
           /><button id="next" aria-label="Следующий месяц">→</button>
         </div>
+        <span id="monthDesktopSlot" hidden></span>
         <div class="dashboard-actions">
           <button id="quickopen" class="primary" aria-label="Добавить расход">＋<span class="quick-label-desktop"> Расход</span><span class="quick-label-mobile">Добавить расход</span></button>
         </div>

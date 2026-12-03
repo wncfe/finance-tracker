@@ -54,9 +54,19 @@ function attachPicker(input, kind, { navigate = false } = {}) {
     trigger.disabled = input.disabled;
     if (kind === "month") {
       const [y, m] = input.value.split("-").map(Number);
+      const monthName = months[m - 1] || "Выбрать месяц";
+      const yearLabel = y ? String(y) : "";
+      const monthLabel = [monthName, yearLabel].filter(Boolean).join(" ");
+      const yearMarkup = yearLabel
+        ? `<span class="picker-month-year">${yearLabel}</span>`
+        : "";
       trigger.innerHTML =
         icon("calendar-days") +
-        `<span>${months[m - 1] || "Выбрать месяц"} ${y || ""}</span>`;
+        `<span class="picker-month-label"><span class="picker-month-name">${monthName}</span>${yearMarkup}</span>`;
+      trigger.setAttribute(
+        "aria-label",
+        `${input.getAttribute("aria-label") || "Выбрать месяц"}: ${monthLabel}`,
+      );
     } else {
       trigger.innerHTML =
         icon("calendar-days") +

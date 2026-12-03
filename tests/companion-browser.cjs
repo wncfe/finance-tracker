@@ -63,6 +63,19 @@ const fs = require("node:fs");
     await page.locator('#companionInbox [name="amount"]').first().fill("260");
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 1000 });
+      await page.waitForFunction((layoutWidth) => {
+        const mobile = layoutWidth <= 680,
+          month = document.querySelector(".monthnav"),
+          mobileSlot = document.querySelector("#monthHeaderSlot"),
+          desktopSlot = document.querySelector("#monthDesktopSlot"),
+          settings = document.querySelector("#settingsOpen"),
+          accountMenu = document.querySelector("#accountMenu");
+        if (!mobileSlot || !desktopSlot || !settings || !accountMenu) return true;
+        return matchMedia("(max-width: 680px)").matches === mobile &&
+          (mobile
+            ? mobileSlot.contains(month) && accountMenu.contains(settings)
+            : desktopSlot.previousElementSibling === month && !accountMenu.contains(settings));
+      }, width);
       const dialogRect = await page.locator("#companionPanel").boundingBox();
       assert.ok(
         dialogRect.x >= 0 && dialogRect.x + dialogRect.width <= width,
@@ -123,7 +136,12 @@ const fs = require("node:fs");
       path: "data/companion-ui/pwa.png",
       fullPage: true,
     });
-    await page.locator("#logout").click();
+    if (await page.locator("#accountMenuToggle").count()) {
+      await page.locator("#accountMenuToggle").click();
+      await page.locator("#logout").click();
+    } else {
+      await page.locator("#logout").click();
+    }
     await page.waitForFunction(
       () => document.querySelector("#companionCode").textContent === "",
     );

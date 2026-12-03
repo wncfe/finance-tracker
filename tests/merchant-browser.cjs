@@ -224,6 +224,13 @@ const assert = require("node:assert/strict");
       merchantId,
     );
     await page.locator("#quickclose").click();
+    if (await page.locator("#accountMenuToggle").count()) {
+      await page.waitForFunction(() =>
+        matchMedia("(max-width: 680px)").matches &&
+        document.querySelector("#accountMenu").contains(document.querySelector("#settingsOpen")),
+      );
+      await page.locator("#accountMenuToggle").click();
+    }
     await page.locator("#settingsOpen").click();
     await page.locator("#merchantOpen").click();
     await page.locator("#merchantSearch").fill("Мой тестовый");
