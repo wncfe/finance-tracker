@@ -1,21 +1,34 @@
-# Mobile Porcelain layout checklist
+# ТЗ и чеклист: мобильная композиция «Фарфора»
 
-Baseline: `main` at `814034d26eb4819e6188548bde6d1a9f9e027393` (palette PR #8). This checklist supplements [porcelain.md](porcelain.md); behavior and data come from the running application, not the design reference.
+База — свежий `main` после PR #9: `ebe5b4b056d15442f3d5ed7794a9d223a0b8285c`. Исходник — правый экран «Фарфор» из Library `finance-tracker-ui-soft.png`; работающий интерфейс и его контролы задают поведение.
 
-## DOM contracts
+## Целевая композиция
 
-| Area | Contract to preserve |
-| --- | --- |
-| Month header and quick add | `#dashboard > .top`, `#prev`, `#month`, `#next`, `#quickopen`; keep labels, month picker, handlers, and DOM focus order. |
-| Bottom navigation | `#mobileTabs`; `#tab-overview`, `#tab-history`, `#tab-analytics`; the existing `data-tab`, role, `aria-selected`, `aria-controls`, and panel mapping. Keep this order. |
-| Overview | `#panel-overview`; `#storyShelf` / `#storyAll` / `#storyFeed`; `.budget-card.month-budget` and `.budget-card.week-budget`; `.overview-details`, `#weeks`, `#openOverviewWeek`, `#dailyBudget`, and the week calendar. Retain forecasts, available-per-day, weeks, empty states, and week detail. |
-| Quick add, history, analytics, stories | Keep existing dialogs, IDs, data attributes, actions, filters, summaries, SVG donut, colored operations, category/merchant edits, story source controls, return actions, and focus restoration. |
+На ширине до 680 CSS px порядок экрана и DOM:
 
-## Acceptance
+1. Компактная шапка с выбором месяца и стрелками.
+2. Единая зона бюджета: остаток месяца как главный показатель, компактная строка остатка недели. Оба прогноза и прогресс остаются доступны.
+3. Одна штатная кнопка «Добавить расход».
+4. Существующий блок Stories «Для тебя» с источниками и возвратом на исходный слайд.
+5. Остальные существующие детали обзора: недели, закрытие недели, доступно в день, календарь и детализация.
 
-- At 320 and 390 CSS px, capture a full viewport with the month control, standard quick-add button, and fixed bottom tabs visible while dialogs are closed. The two budget summaries read as one group, with no horizontal overflow or tab overlap. At the bottom of each viewport, the final Overview week button stays above the tabs and opens its week when clicked.
-- The active navigation tab is visibly selected; labels and tab order stay unchanged; the bottom bar respects safe-area insets.
-- Desktop layout and the internal History and Analytics layouts remain unchanged.
-- On the same synthetic browser fixture and fixed date, compare main and branch at 320, 390, and desktop. Recheck month → open/closed week; quick add from a different displayed month and its stored date; History colors/donut/filter/edit/return; Analytics periods/category/calendar/detail/return; Stories source/detail/return.
-- Run the exact-head `fast`, `worker`, and `browser` CI jobs. Keep before/after viewport screenshots in the `porcelain-overview-before-after` artifact. Playwright emulation is not a physical-phone keyboard check.
-- Product code changes are CSS-only; do not change business logic, APIs, D1, formulas, migrations, or real data.
+Quick-add и Stories — те же DOM-узлы, с прежними ID, обработчиками и подписями. На мобильном они перемещаются после бюджета и остаются в этом порядке для клавиатуры и скринридера; на desktop возвращаются в прежние позиции. CSS `order` для перестановки не используется. Нижняя навигация сохраняет порядок и русские названия «Обзор», «История», «Аналитика», получает декоративные иконки вместе с текстом и заметное активное состояние.
+
+«Последние траты» отсутствует как готовый независимый блок обзора. Не добавляем новый вывод, запрос или дублирующий список операций; этот элемент остаётся только на макете.
+
+## Контракты и границы
+
+- Сохраняются `#month`, `#prev`, `#next`, `#quickopen`, `#panel-overview`, `#storyShelf`, `#storyAll`, бюджеты, прогнозы, `#weeks`, `#openOverviewWeek`, дневная доступность и календарь недели.
+- Сохраняются ID и порядок вкладок `#tab-overview`, `#tab-history`, `#tab-analytics`, их roles, `data-tab`, `aria-selected`, `aria-controls`, управление стрелками/Home/End и соответствие панелям.
+- History, цветные операции, фильтры, редактирование, свайп, штатный возврат и SVG-бублик не меняются. Аналитика, категории, механика Stories, источники и возврат к слайду не меняются.
+- Не менять расчёты, business logic, API, D1, миграции, серверные данные и Cloudflare настройки. Тестовая фикстура синтетическая и изолирована.
+
+## Приёмка
+
+- На одной фикстуре зафиксировать main и head при 320×844, 390×844 и desktop. Мобильные PNG — полный viewport с закрытыми диалогами, одновременно видны шапка, бюджет, quick-add, Stories и фиксированные вкладки.
+- На 320 и 390 проверить DOM-порядок бюджет → quick-add → Stories; Tab после стрелки «следующий месяц» идёт к quick-add, затем к «Все истории». Проверить иконки и доступные имена вкладок, активное состояние, roving focus и Home/End.
+- Сверить остатки месяца/недели и доступность обоих прогнозов; оставить календарь месяца, список недель, детали и текущий календарь недели.
+- При отображаемом ноябре на синтетическую дату 2 декабря сохранить быстрый ввод «кофе 250» с датой 2 декабря, не датой отображаемого месяца.
+- В desktop DOM и визуальное расположение quick-add и Stories остаются прежними.
+- Существующая browser suite проверяет месяцы, открытые/закрытые недели, быстрый ввод, историю/бублик/фильтр/редактирование, аналитику и Stories. Playwright Chromium выполняет проверки в синтетическом приложении; физическая клавиатура Android не подразумевается.
+

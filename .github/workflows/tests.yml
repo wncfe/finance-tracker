@@ -81,6 +81,29 @@ jobs:
           capture_overview before "$BASE_SHA"
           capture_overview after "$HEAD_SHA"
 
+      - name: Capture mobile Overview composition before and after
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          test_script="$RUNNER_TEMP/overview-composition-browser.cjs"
+          git show "$HEAD_SHA:tests/overview-composition-browser.cjs" > "$test_script"
+          capture_composition() {
+            local label="$1"
+            local sha="$2"
+            local expectation="$3"
+            git checkout --detach --force "$sha"
+            cp "$test_script" tests/overview-composition-browser.cjs
+            PORCELAIN_EXPECT_COMPOSITION="$expectation" \
+              PORCELAIN_CAPTURE_DIR="artifacts/porcelain-composition/$label" \
+              node tests/overview-composition-browser.cjs
+          }
+          capture_composition before "$BASE_SHA" before
+          capture_composition after "$HEAD_SHA" after
+
       - name: Capture analytics screenshots before and after
         if: github.event_name == 'pull_request'
         env:
@@ -127,4 +150,11 @@ jobs:
           name: porcelain-overview-before-after
           path: artifacts/porcelain-overview/**/*.png
           if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: porcelain-mobile-composition-before-after
+          path: artifacts/porcelain-composition/**/*.png
+          if-no-files-found: error
           retention-days: 30
