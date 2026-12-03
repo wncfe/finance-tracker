@@ -136,7 +136,12 @@ const fs = require("node:fs");
       path: "data/companion-ui/pwa.png",
       fullPage: true,
     });
-    await page.locator("#logout").click();
+    if (await page.locator("#accountMenuToggle").count()) {
+      await page.locator("#accountMenuToggle").click();
+      await page.locator("#logout").click();
+    } else {
+      await page.locator("#logout").click();
+    }
     await page.waitForFunction(
       () => document.querySelector("#companionCode").textContent === "",
     );
