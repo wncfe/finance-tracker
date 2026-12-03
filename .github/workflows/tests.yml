@@ -65,7 +65,7 @@ jobs:
           capture_overview() {
             local label="$1"
             local sha="$2"
-            git checkout --detach "$sha"
+            git checkout --detach --force "$sha"
             cp "$test_script" tests/browser.cjs
             local output_file="/tmp/overview-${label}.log"
             npm run test:browser | tee "$output_file"
@@ -92,7 +92,7 @@ jobs:
           capture_analytics() {
             local label="$1"
             local sha="$2"
-            git checkout --detach "$sha"
+            git checkout --detach --force "$sha"
             local output_file="/tmp/analytics-${label}.log"
             npm run test:analytics-browser | tee "$output_file"
             local snapshot_dir
