@@ -127,8 +127,51 @@ const assert = require("node:assert/strict");
         true,
         "dashboard overflow " + width,
       );
-      if (width === 320)
-        await page.locator("#panel-overview").screenshot({ path: dir + "/overview-320.png" });
+      if (width === 390 || width === 320) {
+        assert.equal(await page.locator("dialog[open]").count(), 0);
+        assert.equal(await page.locator("#panel-overview").isVisible(), true);
+        assert.equal(await page.locator(".monthnav .picker-trigger").isVisible(), true);
+        assert.equal(await page.locator("#quickopen").isVisible(), true);
+        assert.equal(await page.locator("#tab-overview").getAttribute("aria-selected"), "true");
+        assert.equal(
+          await page.locator("#mobileTabs").evaluate((el) => getComputedStyle(el).position),
+          "fixed",
+        );
+        await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
+        const monthBox = await page.locator(".monthnav .picker-trigger").boundingBox();
+        const quickBox = await page.locator("#quickopen").boundingBox();
+        const tabsBox = await page.locator("#mobileTabs").boundingBox();
+        const viewport = page.viewportSize();
+        for (const [name, box] of [["month", monthBox], ["quick add", quickBox], ["tabs", tabsBox]]) {
+          assert.ok(box && box.width > 0 && box.height > 0, name + " has a visible box at " + width);
+          assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, name + " stays within viewport at " + width);
+        }
+        assert.ok(tabsBox.y + tabsBox.height <= viewport.height, "tabs stay within viewport at " + width);
+        await page.screenshot({ path: dir + `/overview-viewport-${width}.png` });
+
+        await page.evaluate(() => {
+          const page = document.scrollingElement;
+          page.scrollTop = page.scrollHeight;
+        });
+        const atBottom = await page.evaluate(() => {
+          const page = document.scrollingElement;
+          return Math.abs(page.scrollTop - (page.scrollHeight - innerHeight)) <= 2;
+        });
+        assert.equal(atBottom, true, "reached overview bottom at " + width);
+        const lastOverviewButton = page.locator("#panel-overview button:not([disabled])").last();
+        const lastWeek = await lastOverviewButton.getAttribute("data-week");
+        const lastButtonBox = await lastOverviewButton.boundingBox();
+        const fixedTabsBox = await page.locator("#mobileTabs").boundingBox();
+        assert.ok(lastWeek !== null, "last available Overview button is the final week at " + width);
+        assert.ok(
+          lastButtonBox && fixedTabsBox && lastButtonBox.y + lastButtonBox.height <= fixedTabsBox.y - 4,
+          "last Overview button remains above fixed tabs at " + width,
+        );
+        await lastOverviewButton.click();
+        assert.equal(await page.locator("#weekdialog").isVisible(), true, "last Overview button opens its week at " + width);
+        await page.locator("#dismiss").click();
+        await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
+      }
       await page.locator('[data-week="1"]').click();
       assert.equal(
         await page
