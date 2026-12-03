@@ -146,7 +146,19 @@ const assert = require("node:assert/strict");
           assert.ok(box && box.width > 0 && box.height > 0, name + " has a visible box at " + width);
           assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, name + " stays within viewport at " + width);
         }
+        for (const [name, box] of [["month", monthBox], ["quick add", quickBox]]) {
+          assert.ok(box.y >= 0 && box.y + box.height <= viewport.height, name + " is fully in viewport at " + width);
+        }
         assert.ok(tabsBox.y + tabsBox.height <= viewport.height, "tabs stay within viewport at " + width);
+        assert.equal(
+          await page.locator("#mobileTabs").evaluate((nav) => {
+            const tab = nav.querySelector("#tab-overview");
+            const r = tab.getBoundingClientRect();
+            return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("#tab-overview") === tab;
+          }),
+          true,
+          "active Overview tab receives a tap at " + width,
+        );
         await page.screenshot({ path: dir + `/overview-viewport-${width}.png` });
 
         await page.evaluate(() => {
