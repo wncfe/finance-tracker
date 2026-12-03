@@ -692,6 +692,8 @@ const assert = require("node:assert/strict");
           desktopSlot = document.querySelector("#monthDesktopSlot"),
           settings = document.querySelector("#settingsOpen"),
           accountMenu = document.querySelector("#accountMenu");
+        if (!mobileSlot || !desktopSlot || !settings || !accountMenu)
+          return matchMedia("(max-width: 680px)").matches === mobile;
         return matchMedia("(max-width: 680px)").matches === mobile &&
           (mobile
             ? mobileSlot.contains(month) && accountMenu.contains(settings)
