@@ -42,9 +42,9 @@ const path = require("node:path");
         expenses: expenses.filter((item) => item.date.startsWith("2026-11")),
       },
       "2026-12": {
-        budget: 8000000,
+        budget: 987654321987,
         weeks: [
-          { start: 1, end: 6, days: 6, limit: 3000000, closed: false },
+          { start: 1, end: 6, days: 6, limit: 123456789012, closed: false },
           { start: 7, end: 13, days: 7, limit: 4000000, closed: false },
           { start: 14, end: 20, days: 7, limit: 500000, closed: false },
           { start: 21, end: 27, days: 7, limit: 300000, closed: false },
@@ -187,6 +187,25 @@ const path = require("node:path");
       await page.locator("#mobileTabs").waitFor({ state: "visible" });
       await page.locator("#storyShelf").waitFor({ state: "visible" });
       await verifyComposition(width);
+      if (expected === "after") {
+        const headerState = await page.evaluate(() => ({
+          monthCount: document.querySelectorAll("#month").length,
+          monthInHeader: document.querySelector("#monthHeaderSlot .monthnav") !== null,
+          monthInDesktopSlot: document.querySelector("#monthDesktopSlot .monthnav") !== null,
+          headerHeight: document.querySelector("header").getBoundingClientRect().height,
+          menuLabel: document.querySelector("#accountMenuToggle").getAttribute("aria-label"),
+          menuControlsUnique: ["settingsOpen", "companionOpen", "logout"].every(
+            (id) => document.querySelectorAll("#" + id).length === 1 &&
+              document.querySelector("#" + id).closest("#accountMenu"),
+          ),
+        }));
+        assert.equal(headerState.monthCount, 1);
+        assert.equal(headerState.monthInHeader, true);
+        assert.equal(headerState.monthInDesktopSlot, false);
+        assert.equal(headerState.headerHeight, 78);
+        assert.equal(headerState.menuLabel, "Дополнительные действия");
+        assert.equal(headerState.menuControlsUnique, true);
+      }
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         true,
@@ -255,6 +274,18 @@ const path = require("node:path");
       assert.equal(await page.locator("#panel-overview").isVisible(), true);
       await page.locator("#next").focus();
       await page.keyboard.press("Tab");
+      if (expected === "after") {
+        assert.equal(await page.evaluate(() => document.activeElement.id), "accountMenuToggle");
+        await page.keyboard.press("Enter");
+        assert.equal(await page.evaluate(() => document.activeElement.id), "settingsOpen");
+        assert.equal(await page.locator("#accountMenuToggle").getAttribute("aria-expanded"), "true");
+        await page.keyboard.press("Escape");
+        assert.equal(await page.evaluate(() => document.activeElement.id), "accountMenuToggle");
+        assert.equal(await page.locator("#accountMenuToggle").getAttribute("aria-expanded"), "false");
+        await page.keyboard.press("Tab");
+        assert.equal(await page.evaluate(() => document.activeElement.id), "tab-overview");
+        await page.keyboard.press("Tab");
+      }
       assert.equal(await page.evaluate(() => document.activeElement.id), "quickopen");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement.id), "storyAll");
@@ -276,6 +307,38 @@ const path = require("node:path");
         assert.ok(boxes.month.y < boxes.budget.y, "month header precedes budget visually");
         assert.ok(boxes.budget.bottom <= boxes.quick.y, "budget precedes quick-add visually");
         assert.ok(boxes.quick.bottom <= boxes.story.y, "quick-add precedes Stories visually");
+        const budgetGap = boxes.quick.y - boxes.budget.bottom;
+        const storiesGap = boxes.story.y - boxes.quick.bottom;
+        assert.ok(budgetGap >= 13 && budgetGap <= 17, "budget to quick-add prototype spacing: " + budgetGap);
+        assert.ok(storiesGap >= 21 && storiesGap <= 27, "quick-add to Stories prototype spacing: " + storiesGap);
+        const amounts = await page.evaluate(() => {
+          const month = document.querySelector("#balance");
+          const week = document.querySelector("#weekBalance");
+          const within = (amount, card) => {
+            const a = amount.getBoundingClientRect(), c = card.getBoundingClientRect();
+            return a.left >= c.left && a.right <= c.right;
+          };
+          return {
+            month: month.textContent,
+            week: week.textContent,
+            monthExact: month.getAttribute("aria-label"),
+            weekExact: week.getAttribute("aria-label"),
+            monthInside: within(month, document.querySelector(".month-budget")),
+            weekInside: within(week, document.querySelector(".week-budget")),
+            forecastsVisible: ["#monthForecast", "#weekForecast"].every(
+              (selector) => document.querySelector(selector).getClientRects().length > 0,
+            ),
+            forecastOpacity: getComputedStyle(document.querySelector("#monthForecast")).opacity,
+          };
+        });
+        assert.equal(amounts.month.includes(","), false, "mobile month balance omits kopeks");
+        assert.equal(amounts.week.includes(","), false, "mobile week balance omits kopeks");
+        assert.match(amounts.monthExact || "", /,87/);
+        assert.match(amounts.weekExact || "", /,12/);
+        assert.equal(amounts.monthInside, true);
+        assert.equal(amounts.weekInside, true);
+        assert.equal(amounts.forecastsVisible, true);
+        assert.ok(Number(amounts.forecastOpacity) > 0 && Number(amounts.forecastOpacity) < 1);
       } else {
         assert.ok(boxes.month.y < boxes.quick.y, "baseline month header precedes quick-add visually");
         assert.ok(boxes.quick.bottom <= boxes.story.y, "baseline quick-add precedes Stories visually");
@@ -287,9 +350,50 @@ const path = require("node:path");
         document.activeElement.blur();
       });
       assert.equal(await page.locator("dialog[open]").count(), 0);
+      if (expected === "after") {
+        await page.locator("#accountMenuToggle").click();
+        await page.locator("#settingsOpen").click();
+        assert.equal(await page.locator("#panel-budget").isVisible(), true);
+        assert.equal(await page.locator("#accountMenuToggle").getAttribute("aria-expanded"), "false");
+        await page.locator("#tab-overview").click();
+        assert.equal(await page.locator("#panel-overview").isVisible(), true);
+      }
       if (captureDir) {
         await page.screenshot({
           path: path.join(captureDir, "overview-" + width + ".png"),
+        });
+      }
+    }
+    for (const [width, height] of [[320, 640], [390, 700]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
+      await verifyComposition(width);
+      assert.equal(await page.locator("dialog[open]").count(), 0);
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        true,
+        "short overview viewport has no horizontal overflow at " + width,
+      );
+      if (expected === "after") {
+        await page.waitForFunction(() =>
+          document.querySelector("#balance").getAttribute("aria-label")?.startsWith("Точный остаток"),
+        );
+        const gap = await page.evaluate(() => {
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+          return {
+            budget: box(".budget-cards"),
+            quick: box("#quickopen"),
+            story: box("#storyShelf"),
+          };
+        });
+        assert.ok(gap.quick.y - gap.budget.bottom >= 13);
+        assert.ok(gap.story.y - gap.quick.bottom >= 21);
+        assert.equal(await page.locator("#monthHeaderSlot .monthnav .picker-trigger").isVisible(), true);
+        assert.equal(await page.locator("#mobileTabs").isVisible(), true);
+      }
+      if (captureDir) {
+        await page.screenshot({
+          path: path.join(captureDir, "overview-" + width + "x" + height + ".png"),
         });
       }
     }
