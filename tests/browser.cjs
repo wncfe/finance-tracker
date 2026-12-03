@@ -527,7 +527,12 @@ const assert = require("node:assert/strict");
         .length,
       1,
     );
-    assert.equal(result.state.months["2026-12"].expenses[0].amount, 85050);
+    assert.ok(
+      result.state.months["2026-12"].expenses.some(
+        (expense) => expense.date === "2026-12-01" && expense.amount === 85050,
+      ),
+      "the December batch expense remains stored on its explicit date",
+    );
     await page.locator("#quickopen").click();
     await page.locator("#quickrules").evaluate((el) => (el.open = true));
     assert.match(await page.locator("#rulelist").textContent(), /кофе/);
