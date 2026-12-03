@@ -3722,12 +3722,12 @@ header { max-width: 1250px; padding-block: 10px; }
     background: transparent;
   }
   .mobile-tabs .mobile-tab-icon svg { width: 20px; height: 20px; }
-  .mobile-tabs button[aria-selected="true"] {
+  #mobileTabs button[aria-selected="true"] {
     color: var(--accent-ink);
     background: transparent;
     font-weight: 650;
   }
-  .mobile-tabs button[aria-selected="true"] .mobile-tab-icon { background: var(--soft); }
+  #mobileTabs button[aria-selected="true"] .mobile-tab-icon { background: var(--soft); }
 }
 
 @media (max-width: 360px) {
