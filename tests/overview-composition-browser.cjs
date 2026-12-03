@@ -124,7 +124,7 @@ const path = require("node:path");
     assert.ok((await page.locator("#weeks .week-row").count()) > 0);
     assert.equal(await page.locator("#weekCalendarDays li").count(), 6);
     assert.equal(
-      await page.locator("#weekCalendarDays [aria-current="date"] time").getAttribute("datetime"),
+      await page.locator('#weekCalendarDays [aria-current="date"] time').getAttribute("datetime"),
       "2026-12-02",
     );
     assert.equal(await page.locator("#quickopen").getAttribute("aria-label"), "Добавить расход");
