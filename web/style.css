@@ -3717,7 +3717,7 @@ header { max-width: 1250px; padding-block: 10px; }
     place-items: center;
     width: 46px;
     height: 29px;
-    flex: 0 0 46px;
+    flex: 0 0 29px;
     border-radius: 999px;
     background: transparent;
   }
