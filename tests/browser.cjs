@@ -831,11 +831,13 @@ const assert = require("node:assert/strict");
     assert.equal(await page.locator("#month").inputValue(), "2026-10");
     const defaultDate = await page.evaluate(() => todayDate());
     assert.notEqual(defaultDate.slice(0, 7), "2026-10");
-    const beforeDefaultDateCount = await page.evaluate((date) =>
-      state.months[date.slice(0, 7)].expenses.filter(
-        (expense) => expense.date === date && expense.amount === 25000,
-      ).length,
-    , defaultDate);
+    const beforeDefaultDateCount = await page.evaluate(
+      (date) =>
+        state.months[date.slice(0, 7)].expenses.filter(
+          (expense) => expense.date === date && expense.amount === 25000,
+        ).length,
+      defaultDate,
+    );
     await page.locator("#quickopen").click();
     await page.locator("#quicktext").fill("кофе 250");
     await page.locator("#quickparse button").click();
@@ -846,11 +848,13 @@ const assert = require("node:assert/strict");
     await page.locator("#quicksubmit").click();
     await page.locator("#quickdialog").waitFor({ state: "hidden" });
     assert.equal(
-      await page.evaluate((date) =>
-        state.months[date.slice(0, 7)].expenses.filter(
-          (expense) => expense.date === date && expense.amount === 25000,
-        ).length,
-      , defaultDate),
+      await page.evaluate(
+        (date) =>
+          state.months[date.slice(0, 7)].expenses.filter(
+            (expense) => expense.date === date && expense.amount === 25000,
+          ).length,
+        defaultDate,
+      ),
       beforeDefaultDateCount + 1,
     );
     assert.deepEqual(errors, []);
