@@ -122,7 +122,11 @@ const path = require("node:path");
     assert.equal(await page.locator("#weekForecast").isVisible(), true);
     assert.equal(await page.locator(".monthnav .picker-trigger").isVisible(), true);
     assert.ok((await page.locator("#weeks .week-row").count()) > 0);
-    assert.ok((await page.locator("#weekCalendarDays li").count()) >= 7);
+    assert.equal(await page.locator("#weekCalendarDays li").count(), 6);
+    assert.equal(
+      await page.locator("#weekCalendarDays [aria-current="date"] time").getAttribute("datetime"),
+      "2026-12-02",
+    );
     assert.equal(await page.locator("#quickopen").getAttribute("aria-label"), "Добавить расход");
 
     const readComposition = () =>
