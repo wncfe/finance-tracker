@@ -103,6 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                 result={'login':user[1],'state':finance_store.load(db,user[0]),'revision':user[2]} if user else None
             return self.send(200,result) if user else self.send(401,{'error':'Войдите в аккаунт'})
         files={**{f'/{name}':name for name in ('stories-core.js','stories-view.js','stories.css')},'/category-data.js':'category-data.js','/merchants.json':'merchants.json','/merchants.js':'merchants.js','/merchant-ui.js':'merchant-ui.js','/category-ui.js':'category-ui.js','/analytics-view.js':'analytics-view.js','/history-view.js':'history-view.js','/analytics-core.js':'analytics-core.js','/':'index.html','/category-utils.js':'category-utils.js','/expense-actions.js':'expense-actions.js','/mobile-tabs.js':'mobile-tabs.js','/analytics.js':'analytics.js','/expense-history.js':'expense-history.js','/expense-parser.js':'expense-parser.js','/quick-add.js':'quick-add.js','/app.js':'app.js','/companion.js':'companion.js','/pickers.js':'pickers.js','/api-client.js':'api-client.js','/style.css':'style.css'}
+        files['/fonts/golos-text-variable.woff2']='fonts/golos-text-variable.woff2'
         filename=files.get(urlparse(self.path).path)
         requested=urlparse(self.path).path
         if requested.startswith('/icons/') and requested.count('/')==2 and requested.endswith('.svg') and (ROOT/'web'/requested[1:]).is_file():
@@ -110,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
         if not filename: return self.send(404,{'error':'Не найдено'})
         body=(ROOT/'web'/filename).read_bytes()
         self.send_response(200)
-        self.send_header('Content-Type',{'html':'text/html','js':'text/javascript','json':'application/json','css':'text/css','svg':'image/svg+xml'}[filename.split('.')[-1]]+'; charset=utf-8')
+        self.send_header('Content-Type','font/woff2' if filename.endswith('.woff2') else {'html':'text/html','js':'text/javascript','json':'application/json','css':'text/css','svg':'image/svg+xml'}[filename.split('.')[-1]]+'; charset=utf-8')
         self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Length',str(len(body)))
