@@ -112,9 +112,17 @@ const assert = require("node:assert/strict");
       await page.setViewportSize({ width, height: 850 });
       const list = await page.locator(".weeks-card").boundingBox();
       const insights = await page.locator(".week-insights").boundingBox();
+      const overviewLayout = await page.locator(".overview-details").evaluate((el) => ({
+        display: getComputedStyle(el).display,
+        columns: getComputedStyle(el).gridTemplateColumns,
+        children: [...el.children].map((child) => {
+          const { x, y, width, height } = child.getBoundingClientRect();
+          return { className: child.className, x, y, width, height };
+        }),
+      }));
       assert.ok(
         width === 780 ? insights.x >= list.x + list.width : insights.y >= list.y + list.height,
-        "Overview layout at " + width,
+        "Overview layout at " + width + " " + JSON.stringify({ list, insights, overviewLayout }),
       );
       await page.locator("#panel-overview").screenshot({ path: dir + `/overview-${width}.png` });
     }
