@@ -685,6 +685,18 @@ const assert = require("node:assert/strict");
     );
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
+      await page.waitForFunction((layoutWidth) => {
+        const mobile = layoutWidth <= 680,
+          month = document.querySelector(".monthnav"),
+          mobileSlot = document.querySelector("#monthHeaderSlot"),
+          desktopSlot = document.querySelector("#monthDesktopSlot"),
+          settings = document.querySelector("#settingsOpen"),
+          accountMenu = document.querySelector("#accountMenu");
+        return matchMedia("(max-width: 680px)").matches === mobile &&
+          (mobile
+            ? mobileSlot.contains(month) && accountMenu.contains(settings)
+            : desktopSlot.previousElementSibling === month && !accountMenu.contains(settings));
+      }, width);
       const analyticsOverflow = await page.evaluate(() => ({
         width: document.documentElement.scrollWidth,
         viewport: innerWidth,
