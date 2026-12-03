@@ -65,6 +65,36 @@ const money = (n) =>
     currency: "RUB",
     maximumFractionDigits: n % 100 ? 2 : 0,
   }).format(n / 100);
+const moneyWholeRubles = (n) =>
+  new Intl.NumberFormat("ru-RU", {
+    style: "currency",
+    currency: "RUB",
+    maximumFractionDigits: 0,
+  }).format(Math.round(n / 100));
+let overviewRemainders = null;
+function updateOverviewRemainders() {
+  if (!overviewRemainders) return;
+  const compact =
+    window.matchMedia("(max-width: 680px)").matches &&
+    $("dashboard").dataset.view === "overview";
+  for (const [id, value, label] of [
+    ["balance", overviewRemainders.month, "месяца"],
+    ["weekBalance", overviewRemainders.week, "недели"],
+  ]) {
+    const element = $(id);
+    const exact = money(value);
+    element.textContent = compact ? moneyWholeRubles(value) : exact;
+    if (compact) {
+      element.setAttribute("aria-label", `Точный остаток ${label}: ${exact}`);
+      element.title = `Точное значение: ${exact}`;
+    } else {
+      element.removeAttribute("aria-label");
+      element.removeAttribute("title");
+    }
+  }
+}
+document.addEventListener("finance-navigation", updateOverviewRemainders);
+document.addEventListener("finance-viewport-change", updateOverviewRemainders);
 const signedRubles = (n) =>
   `${n > 0 ? "+" : n < 0 ? "−" : ""}${money(Math.abs(n))}`;
 const monthWithDay = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
@@ -251,7 +281,7 @@ function render() {
     .toLocaleDateString("ru-RU", { month: "long", year: "numeric" })
     .replace(" г.", "");
   $("month").value = selected;
-  $("balance").textContent = money(effective - total);
+  overviewRemainders = { month: effective - total, week: 0 };
   $("total").textContent = money(effective);
   $("spent").textContent = money(total);
   const today = todayDate(),
@@ -271,7 +301,8 @@ function render() {
     budgetSource = ExpenseAnalytics.index(state),
     weekSmart = ExpenseAnalytics.smartBudget(budgetSource, { from: currentWeekStart, to: currentWeekEnd, limit: currentPeriod.limit, spent: weekSpent, closed: currentPeriod.closed }, today),
     monthSmart = ExpenseAnalytics.smartBudget(budgetSource, monthPeriod, today);
-  $("weekBalance").textContent = money(weekLeft);
+  overviewRemainders.week = weekLeft;
+  updateOverviewRemainders();
   $("weekLimit").textContent = money(currentPeriod.limit);
   $("weekSpent").textContent = money(weekSpent);
   $("weekProgress").style.width = `${currentPeriod.limit ? Math.min(100, Math.max(0, weekSpent / currentPeriod.limit * 100)) : 0}%`;
