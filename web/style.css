@@ -3207,8 +3207,7 @@ header { max-width: 1250px; padding-block: 10px; }
 }
 
 
-/* Mobile-first porcelain overview composition. The desktop layout and
-   all existing overview controls remain in their original DOM order. */
+/* Responsive DOM placement keeps mobile reading order and preserves the desktop composition. */
 @media (max-width: 680px) {
   #dashboard[data-view="overview"] > .top {
     display: grid;
@@ -3292,7 +3291,7 @@ header { max-width: 1250px; padding-block: 10px; }
     width: 16px;
     height: 16px;
   }
-  #dashboard[data-view="overview"] .week-budget > strong {
+  #dashboard[data-view="overview"] .budget-card.week-budget > strong {
     grid-column: 2;
     grid-row: 1;
     margin: 0;
