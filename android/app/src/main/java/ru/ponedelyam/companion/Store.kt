@@ -24,17 +24,25 @@ class Store(context: Context) {
             }.generateKey()
         }
     @Synchronized fun read(): JSONObject {
-        val encoded = prefs.getString("state", null) ?: return JSONObject()
-        val bytes = Base64.decode(encoded, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
-        return JSONObject(String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8))
+        try {
+            val encoded = prefs.getString("state", null) ?: return JSONObject()
+            val bytes = Base64.decode(encoded, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+            return JSONObject(String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8))
+        } catch (_: Exception) {
+            throw LocalStoreFailure()
+        }
     }
     @Synchronized fun update(change: (JSONObject) -> Unit) {
-        val state = read().also(change)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
-        val bytes = cipher.iv + cipher.doFinal(state.toString().toByteArray(Charsets.UTF_8))
-        check(prefs.edit().putString("state", Base64.encodeToString(bytes, Base64.NO_WRAP)).commit()) { "Не удалось сохранить данные на телефоне" }
+        try {
+            val state = read().also(change)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
+            val bytes = cipher.iv + cipher.doFinal(state.toString().toByteArray(Charsets.UTF_8))
+            check(prefs.edit().putString("state", Base64.encodeToString(bytes, Base64.NO_WRAP)).commit())
+        } catch (_: Exception) {
+            throw LocalStoreFailure()
+        }
     }
     fun draft(text: String) = update { it.put("draft", text); if (!it.has("operationId")) it.put("operationId", UUID.randomUUID().toString()) }
     fun clearDraft() = update { it.remove("draft"); it.remove("operationId"); it.remove("frozen") }
