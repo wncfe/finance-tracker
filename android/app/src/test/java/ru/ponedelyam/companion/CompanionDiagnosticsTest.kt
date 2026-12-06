@@ -11,6 +11,43 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CompanionDiagnosticsTest {
+    private data class SavedDraft(
+        val token: String,
+        val text: String,
+        val operationId: String,
+        val frozen: Boolean,
+    )
+
+    @Test
+    fun initialStoreReadFailureRendersRetryStateAndRecoversTheSameFrozenRequest() {
+        val saved = SavedDraft("encrypted-token-fixture", "coffee 250", "request-1234567890", true)
+        var attempts = 0
+
+        val firstRender = readStoreState<SavedDraft> {
+            attempts += 1
+            throw LocalStoreFailure()
+        }
+        assertTrue(firstRender is StoreReadState.Failed)
+        assertEquals(
+            CompanionFailureKind.STORAGE,
+            companionFailureKind((firstRender as StoreReadState.Failed).error),
+        )
+        assertEquals(1, attempts)
+        assertEquals(SavedDraft("encrypted-token-fixture", "coffee 250", "request-1234567890", true), saved)
+
+        val recovered = readStoreState {
+            attempts += 1
+            saved
+        }
+        assertTrue(recovered is StoreReadState.Ready)
+        val restored = (recovered as StoreReadState.Ready).value
+        assertEquals(2, attempts)
+        assertEquals(saved.token, restored.token)
+        assertEquals(saved.text, restored.text)
+        assertEquals(saved.operationId, restored.operationId)
+        assertTrue(restored.frozen)
+    }
+
     @Test
     fun transportAndLocalFailuresHaveDistinctCategories() {
         val secret = "Bearer example-token private expense"

@@ -16,6 +16,18 @@ internal class ApiProtocolFailure : CompanionClientFailure(CompanionFailureKind.
 internal class ServerAddressFailure : CompanionClientFailure(CompanionFailureKind.ADDRESS)
 internal class ApiTransportFailure(kind: CompanionFailureKind) : CompanionClientFailure(kind)
 
+internal sealed class StoreReadState<out T> {
+    data class Ready<T>(val value: T) : StoreReadState<T>()
+    data class Failed(val error: Throwable) : StoreReadState<Nothing>()
+}
+
+internal fun <T> readStoreState(read: () -> T): StoreReadState<T> =
+    try {
+        StoreReadState.Ready(read())
+    } catch (error: Exception) {
+        StoreReadState.Failed(error)
+    }
+
 internal data class SummaryShape(
     val today: String?,
     val hasRemaining: Boolean,
@@ -79,7 +91,10 @@ internal fun companionErrorMessage(error: Throwable, expenseSubmission: Boolean 
             ?: "Сервер отклонил запрос."
         val http = if (error.status in 500..599 || error.status == 401) "HTTP " + error.status + ": " else ""
         val retry = expenseSubmission && (error.status in 500..599 || error.status == 401)
-        return http + detail + if (retry) " Текст и прежний ID запроса сохранены; повторите с тем же запросом после устранения ошибки." else ""
+        val retryInfo = if (retry) {
+            " Текст и прежний ID запроса сохранены; повторите с тем же запросом после устранения ошибки."
+        } else ""
+        return http + detail + retryInfo
     }
 
     val kind = companionFailureKind(error)
