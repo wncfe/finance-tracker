@@ -44,10 +44,13 @@ class SetupActivity : ComponentActivity() {
                                 val request=JSONObject().put("code",code).put("name",android.os.Build.MODEL)
                                 store.read().opt("accountId")?.let { request.put("accountId",it) }
                                 val result=Api(store).request("exchange",request,base)
-                                store.update { it.put("server",base);it.put("token",result.getString("token"));it.put("deviceId",result.getString("deviceId"));it.put("accountId",result.getInt("accountId"));it.remove("syncError") }
+                                val token=result.optString("token")
+                                val deviceId=result.optString("deviceId")
+                                if(!Regex("[A-Za-z0-9_-]{43}").matches(token) || deviceId.isBlank() || result.opt("accountId") !is Number || result.opt("expires") !is Number) throw ApiProtocolFailure()
+                                store.update { it.put("server",base);it.put("token",token);it.put("deviceId",deviceId);it.put("accountId",result.getInt("accountId"));it.remove("syncError") }
                                 connected=true;code="";message="Подключено. Добавьте виджет через меню рабочего стола."
                                 Sync.now(this@SetupActivity)
-                            } catch(e: Exception) {message=e.message?:"Нет связи. Повторите позже."}
+                            } catch(e: Exception) {message=companionErrorMessage(e)}
                             finally {working=false}
                         }
                     }) {Text(if(working) "Подключаем…" else if(connected) "Обновить доступ" else "Подключить")}

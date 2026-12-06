@@ -58,7 +58,7 @@ class QuickAddActivity : ComponentActivity() {
                             finish()
                         } catch(e: Exception) {
                             if(e is kotlinx.coroutines.CancellationException) throw e
-                            error = if(e is ApiError) e.message.orEmpty() else "Нет связи. Текст сохранён. Повторите отправку — дубликата не будет."
+                            error = companionErrorMessage(e, expenseSubmission = true)
                             if(e is ApiError && e.status == 400) {
                                 store.update { it.remove("frozen"); it.remove("operationId") }
                                 frozen = false
@@ -69,7 +69,12 @@ class QuickAddActivity : ComponentActivity() {
                 Surface(shape = RoundedCornerShape(28.dp)) {
                     Column(Modifier.padding(22.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Записать расход", style = MaterialTheme.typography.titleLarge)
-                        OutlinedTextField(value = text, onValueChange = { if(it.length <= 4000) {text = it; store.draft(it)} },
+                        OutlinedTextField(value = text, onValueChange = { value ->
+                            if(value.length <= 4000) {
+                                text = value
+                                error = try { store.draft(value); "" } catch(e: Exception) { companionErrorMessage(e, expenseSubmission = true) }
+                            }
+                        },
                             label = { Text("Кофе 250; такси 430") }, readOnly = frozen, enabled = !sending,
                             modifier = Modifier.fillMaxWidth().focusRequester(focus), maxLines = 4,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
