@@ -34,7 +34,14 @@ const assert = require("node:assert/strict");
     const amountText = (cents) => page.evaluate((value) => money(value), cents);
     const selectDecember = async () => {
       await page.locator(".monthnav .picker-trigger").click();
-      await page.locator('.picker[open] [data-value="2025-12"]').click();
+      const picker = page.locator(".picker[open]");
+      let year = Number(await picker.locator(".picker-head strong").textContent());
+      while (year !== 2025) {
+        const direction = year > 2025 ? -1 : 1;
+        await picker.locator('[data-move="' + direction + '"]').click();
+        year += direction;
+      }
+      await picker.locator('[data-value="2025-12"]').click();
       assert.equal(await page.locator("#month").inputValue(), "2025-12");
     };
 
