@@ -354,6 +354,150 @@ function previousMonth(today) {
   return `${year}-${String(month).padStart(2, "0")}`;
 }
 
+const pastOpenClient = "past-open-" + suffix;
+await register(pastOpenClient);
+const pastMonth = "2025-12";
+assert.equal(
+  (
+    await action(pastOpenClient, {
+      type: "budget",
+      month: pastMonth,
+      amount: 300000,
+    })
+  )[0],
+  200,
+);
+let pastOpenState = (await api(pastOpenClient, "state"))[1];
+let pastOpenMonth = pastOpenState.state.months[pastMonth];
+assert.deepEqual(
+  [
+    pastOpenMonth.weeks[1].start,
+    pastOpenMonth.weeks[1].end,
+    pastOpenMonth.weeks[1].closed,
+  ],
+  [8, 14, false],
+  "December 8–14 is a past, open second week",
+);
+assert.equal(
+  (
+    await action(pastOpenClient, {
+      type: "limit",
+      month: pastMonth,
+      week: 1,
+      amount: 100000,
+    })
+  )[0],
+  200,
+  "Past open week limits remain editable",
+);
+const pastExpenseResult = await action(pastOpenClient, {
+  type: "expenses",
+  items: [
+    {
+      date: "2025-12-08",
+      amount: 25000,
+      category: "Кофейни",
+      note: "кофе",
+    },
+  ],
+});
+assert.equal(pastExpenseResult[0], 200, "Past open week accepts expenses");
+let pastExpense = pastExpenseResult[1].state.months[pastMonth].expenses[0];
+assert.equal(pastExpense.date, "2025-12-08");
+assert.equal(pastExpense.week, 1);
+assert.equal(pastExpenseResult[1].state.months[pastMonth].weeks[1].closed, false);
+assert.equal(
+  (
+    await action(pastOpenClient, {
+      type: "expense_update",
+      month: pastMonth,
+      week: 1,
+      id: pastExpense.id,
+      date: "2025-12-09",
+      amount: 30000,
+    })
+  )[0],
+  200,
+  "Past open week expenses remain editable",
+);
+pastOpenState = (await api(pastOpenClient, "state"))[1];
+pastOpenMonth = pastOpenState.state.months[pastMonth];
+pastExpense = pastOpenMonth.expenses[0];
+assert.equal(pastExpense.date, "2025-12-09");
+assert.equal(pastExpense.amount, 30000);
+assert.equal(
+  pastOpenMonth.budget -
+    pastOpenMonth.expenses.reduce((sum, item) => sum + item.amount, 0),
+  270000,
+  "Monthly balance remains budget less stored expenses",
+);
+assert.equal(
+  pastOpenMonth.weeks[1].limit -
+    pastOpenMonth.expenses
+      .filter((item) => item.week === 1)
+      .reduce((sum, item) => sum + item.amount, 0),
+  70000,
+  "Open-week balance reflects the updated expense",
+);
+for (const index of [0, 1])
+  assert.equal(
+    (
+      await action(pastOpenClient, {
+        type: "close",
+        month: pastMonth,
+        week: index,
+        mode: "next",
+      })
+    )[0],
+    200,
+  );
+const closedPastState = (await api(pastOpenClient, "state"))[1];
+const closedPastMonth = closedPastState.state.months[pastMonth];
+assert.equal(closedPastMonth.weeks[1].closed, true);
+const rejectedPastAdd = await action(pastOpenClient, {
+  type: "expenses",
+  items: [
+    {
+      date: "2025-12-10",
+      amount: 10000,
+      category: "Кофейни",
+      note: "закрытая неделя",
+    },
+  ],
+});
+assert.equal(rejectedPastAdd[0], 400, "Closed week still rejects new expenses");
+assert.equal(
+  (
+    await action(pastOpenClient, {
+      type: "expense_update",
+      month: pastMonth,
+      week: 1,
+      id: pastExpense.id,
+      date: "2025-12-10",
+      amount: 40000,
+    })
+  )[0],
+  400,
+  "Closed week still rejects amount/date edits",
+);
+assert.equal(
+  (
+    await action(pastOpenClient, {
+      type: "limit",
+      month: pastMonth,
+      week: 1,
+      amount: 90000,
+    })
+  )[0],
+  400,
+  "Closed week still rejects limit edits",
+);
+assert.deepEqual(
+  (await api(pastOpenClient, "state"))[1].state.months[pastMonth],
+  closedPastMonth,
+  "Rejected closed-week writes do not change stored data",
+);
+
 const closeClient = "close-all-" + suffix;
 const today = (await register(closeClient)).today;
 const historicMonth = previousMonth(today);

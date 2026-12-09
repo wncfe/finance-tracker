@@ -4,7 +4,8 @@
     owner = "",
     saving = false,
     frozen = false,
-    dirty = false;
+    dirty = false,
+    contextDate = "";
   const P = ExpenseParser;
   let rowPickers = [],
     rulePickers = [];
@@ -204,7 +205,13 @@
         if (frozen) el.disabled = true;
       });
   }
-  const openQuickAdd = () => {
+  const openQuickAdd = (requestedDate = "") => {
+    contextDate =
+      typeof requestedDate === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) &&
+      requestedDate <= todayDate()
+        ? requestedDate
+        : "";
     if (owner !== accountLogin) {
       rows = [];
       owner = accountLogin;
@@ -225,6 +232,7 @@
       return;
     }
     if (pending?.action.type === "expenses") {
+      contextDate = "";
       rows = pending.action.items.map((item) => ({
         ...item,
         raw: item.note,
@@ -237,6 +245,18 @@
       $("quickerror").textContent =
         "Подтвердите результат предыдущего запроса. Повтор безопасен и не создаст дубли.";
     }
+    const dateContext = $("quickDateContext");
+    dateContext.hidden = !contextDate;
+    dateContext.textContent = contextDate
+      ? `Без даты будет выбрано ${new Intl.DateTimeFormat("ru-RU", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        })
+          .format(new Date(contextDate + "T12:00:00Z"))
+          .replace(" г.", "")} из выбранной открытой недели.`
+      : "";
     status();
     if (frozen) {
       $("quickdialog")
@@ -247,8 +267,11 @@
     $("quickdialog").showModal();
     $("quicktext").focus();
   };
-  $("quickopen").onclick = openQuickAdd;
-  $("historyQuickopen").onclick = openQuickAdd;
+  document.addEventListener("finance-open-quick-add", (event) => {
+    openQuickAdd(event.detail?.date || "");
+  });
+  $("quickopen").onclick = () => openQuickAdd();
+  $("historyQuickopen").onclick = () => openQuickAdd();
   $("quickclose").onclick = () => {
     if (!saving) $("quickdialog").close();
   };
@@ -260,7 +283,7 @@
     if (saving || frozen) return;
     dirty = false;
     rows = P.parse($("quicktext").value, {
-      today: new Date(todayDate() + "T12:00:00"),
+      today: new Date((contextDate || todayDate()) + "T12:00:00"),
       rules: rules(),
       history: Object.values(state.months).flatMap((m) => m.expenses),
     }).map((row) => {

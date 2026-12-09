@@ -262,6 +262,59 @@ assert.equal(
   (await direct({ operationId: directId, text: "кофе 350" })).status,
   409,
 );
+const pastMonthState = (await call("state", { cookie: a })).data;
+const pastMonth = "2025-12";
+const pastBudget = await call("action", {
+  cookie: a,
+  body: {
+    revision: pastMonthState.revision,
+    operationId: crypto.randomUUID(),
+    action: { type: "budget", month: pastMonth, amount: 300000 },
+  },
+});
+assert.equal(pastBudget.status, 200);
+const pastOpenCompanion = await direct({
+  operationId: crypto.randomUUID(),
+  text: "8 декабря 2025 кофе 250",
+});
+assert.equal(pastOpenCompanion.status, 200);
+assert.equal(pastOpenCompanion.data.status, "confirmed");
+assert.equal(pastOpenCompanion.data.items[0].date, "2025-12-08");
+let pastCompanionState = (await call("state", { cookie: a })).data.state;
+assert.equal(pastCompanionState.months[pastMonth].weeks[1].closed, false);
+assert.equal(
+  pastCompanionState.months[pastMonth].expenses[0].week,
+  1,
+  "Companion submit keeps accepting an explicitly dated past open week",
+);
+for (const index of [0, 1]) {
+  const current = (await call("state", { cookie: a })).data;
+  const closed = await call("action", {
+    cookie: a,
+    body: {
+      revision: current.revision,
+      operationId: crypto.randomUUID(),
+      action: {
+        type: "close",
+        month: pastMonth,
+        week: index,
+        mode: "next",
+      },
+    },
+  });
+  assert.equal(closed.status, 200);
+}
+const pastCompanionRejected = await direct({
+  operationId: crypto.randomUUID(),
+  text: "9 декабря 2025 кофе 100",
+});
+assert.equal(pastCompanionRejected.status, 400);
+pastCompanionState = (await call("state", { cookie: a })).data.state;
+assert.equal(
+  pastCompanionState.months[pastMonth].expenses.length,
+  1,
+  "Companion submit cannot write into a closed week",
+);
 const unknownCategory = await direct({
   operationId: crypto.randomUUID(),
   text: "абракадабра 150",
