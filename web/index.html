@@ -30,6 +30,7 @@
     <script defer src="/mobile-tabs.js"></script>
     <script defer src="/expense-actions.js"></script>
     <script defer src="/companion.js"></script>
+    <script defer src="/integration-credentials.js"></script>
   </head>
   <body>
     <header>
@@ -318,6 +319,7 @@
             </p>
             <button id="merchantOpen" type="button">Магазины и сервисы</button>
             <button id="categoryOpen" type="button">Категории</button>
+            <button id="integrationOpen" type="button">Запись из ChatGPT</button>
           </section>
         </aside>
       </div>
@@ -873,6 +875,27 @@
         <summary>Ранее отправленные черновики</summary>
         <div id="companionInbox" aria-live="polite"></div>
       </details>
+    </dialog>
+    <dialog id="integrationPanel" aria-labelledby="integrationTitle">
+      <div class="dialoghead">
+        <h2 id="integrationTitle">Запись из ChatGPT</h2>
+        <button type="button" id="integrationClose" aria-label="Закрыть">✕</button>
+      </div>
+      <p class="muted">Ключ даёт право только добавлять расходы. По нему нельзя прочитать баланс или историю. Ключ действует 90 дней.</p>
+      <form id="integrationForm" autocomplete="off">
+        <label>Подтверди пароль трекера
+          <input id="integrationPassword" type="password" autocomplete="current-password" maxlength="256" required>
+        </label>
+        <button class="primary" id="integrationCreate" type="submit">Создать ключ</button>
+      </form>
+      <section id="integrationSecretSection" hidden>
+        <p>Ключ показывается один раз. Вставь его только в секрет <code>WORKER_API_TOKEN</code> в настройках приватного сайта «По неделям · Запись расходов». Не отправляй его в чат.</p>
+        <label>Ключ записи<input id="integrationSecret" type="password" readonly autocomplete="off"></label>
+        <button type="button" id="integrationCopy">Скопировать ключ</button>
+      </section>
+      <h3>Выданные ключи</h3>
+      <ul id="integrationKeys"></ul>
+      <p id="integrationFeedback" role="status" aria-live="polite"></p>
     </dialog>
     <div id="toast" role="status" hidden></div>
   </body>

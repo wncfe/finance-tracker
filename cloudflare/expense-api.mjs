@@ -46,21 +46,39 @@ async function existingReceipt(db, userId, operationId, payloadHash) {
 }
 
 export async function expenseApi(request, db) {
-  if (request.method !== "POST")
-    return reply(405, { error: "Метод не поддерживается" }, { Allow: "POST" });
+  if (request.method !== "POST" && request.method !== "HEAD")
+    return reply(
+      405,
+      { error: "Метод не поддерживается" },
+      { Allow: "HEAD, POST" },
+    );
+  const head = request.method === "HEAD";
   if (
+    !head &&
     request.headers.get("Content-Type")?.split(";")[0] !== "application/json"
   )
     return reply(415, { error: "Ожидается JSON" });
+  const empty = (status) =>
+    new Response(null, {
+      status,
+      headers: {
+        "Cache-Control": "no-store",
+        ...(status === 401
+          ? { "WWW-Authenticate": 'Bearer realm="finance-tracker"' }
+          : {}),
+      },
+    });
 
   const authorization = request.headers.get("Authorization") || "",
     token = authorization.match(/^Bearer (fta_[A-Za-z0-9_-]{43})$/)?.[1];
   if (!token)
-    return reply(
-      401,
-      { error: "Недействительный доступ" },
-      { "WWW-Authenticate": 'Bearer realm="finance-tracker"' },
-    );
+    return head
+      ? empty(401)
+      : reply(
+          401,
+          { error: "Недействительный доступ" },
+          { "WWW-Authenticate": 'Bearer realm="finance-tracker"' },
+        );
   const now = Math.floor(Date.now() / 1000),
     credential = await db
       .prepare(
@@ -69,11 +87,18 @@ export async function expenseApi(request, db) {
       .bind(hash(token), now)
       .first();
   if (!credential)
-    return reply(
-      401,
-      { error: "Недействительный доступ" },
-      { "WWW-Authenticate": 'Bearer realm="finance-tracker", error="invalid_token"' },
-    );
+    return head
+      ? empty(401)
+      : reply(
+          401,
+          { error: "Недействительный доступ" },
+          {
+            "WWW-Authenticate":
+              'Bearer realm="finance-tracker", error="invalid_token"',
+          },
+        );
+
+  if (head) return empty(204);
 
   const operationId = request.headers.get("Idempotency-Key") || "";
   if (!/^[A-Za-z0-9-]{16,80}$/.test(operationId))
@@ -132,8 +157,7 @@ export async function expenseApi(request, db) {
         "Уточните сумму расхода",
       );
       check(
-        typeof row.date === "string" &&
-          /^\d{4}-\d{2}-\d{2}$/.test(row.date),
+        typeof row.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.date),
         "Уточните дату расхода",
       );
       check(
@@ -236,7 +260,8 @@ export async function expenseApi(request, db) {
       if (raced) return raced;
     }
     return reply(409, {
-      error: "Данные меняются. Повторите тот же запрос с тем же Idempotency-Key",
+      error:
+        "Данные меняются. Повторите тот же запрос с тем же Idempotency-Key",
     });
   } catch (error) {
     if (error instanceof InputError)

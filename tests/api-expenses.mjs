@@ -91,12 +91,25 @@ assert.equal(listed.body.credentials[0].id, credentialId);
 assert.equal(listed.body.credentials[0].scope, scope);
 assert.equal(JSON.stringify(listed.body).includes(token), false);
 assert.equal(
-  (await web("b", "/api/integration-credentials", null, "GET")).body
-    .credentials.length,
+  (await web("b", "/api/integration-credentials", null, "GET")).body.credentials
+    .length,
   0,
 );
 
 const initialState = (await web("a", "/api/state")).body;
+async function probe(token) {
+  const response = await fetch(base + "/api/integrations/expenses", {
+    method: "HEAD",
+    headers: token ? { Authorization: "Bearer " + token } : {},
+  });
+  assert.equal(await response.text(), "");
+  return response.status;
+}
+assert.equal(await probe(), 401);
+assert.equal(await probe("fta_" + "z".repeat(43)), 401);
+assert.equal(await probe(token), 204);
+assert.deepEqual((await web("a", "/api/state")).body, initialState);
+
 let current = initialState;
 async function action(value) {
   const saved = await web("a", "/api/action", {
@@ -120,9 +133,7 @@ assert.equal(
   "A session cookie alone cannot authorize the write API",
 );
 assert.equal(
-  (
-    await expense(token, idempotencyKey, { text, userId: 1 })
-  ).status,
+  (await expense(token, idempotencyKey, { text, userId: 1 })).status,
   400,
   "The caller cannot select an account",
 );
@@ -136,7 +147,12 @@ assert.deepEqual(Object.keys(saved.body).sort(), [
   "status",
 ]);
 assert.deepEqual(
-  [saved.body.status, saved.body.date, saved.body.amountMinor, saved.body.currency],
+  [
+    saved.body.status,
+    saved.body.date,
+    saved.body.amountMinor,
+    saved.body.currency,
+  ],
   ["recorded", "2025-12-08", 25000, "RUB"],
 );
 assert.match(saved.body.receiptId, /^[a-f0-9]{32}$/);
@@ -163,7 +179,8 @@ assert.equal(duplicate.status, 200);
 assert.deepEqual(duplicate.body, saved.body);
 assert.equal((await web("a", "/api/state")).body.revision, revisionAfterSave);
 assert.equal(
-  (await expense(token, idempotencyKey, { text: "2025-12-08 кофе 300" })).status,
+  (await expense(token, idempotencyKey, { text: "2025-12-08 кофе 300" }))
+    .status,
   409,
   "The same key with a changed payload must conflict",
 );
@@ -198,11 +215,9 @@ await action({ type: "close", month: "2025-12", week: 0, mode: "next" });
 await action({ type: "close", month: "2025-12", week: 1, mode: "next" });
 assert.equal(current.state.months["2025-12"].weeks[1].closed, true);
 const closedRevision = current.revision,
-  closed = await expense(
-    token,
-    "dot-expense-" + crypto.randomUUID(),
-    { text: "2025-12-09 кофе 300" },
-  );
+  closed = await expense(token, "dot-expense-" + crypto.randomUUID(), {
+    text: "2025-12-09 кофе 300",
+  });
 assert.equal(closed.status, 400);
 assert.match(closed.body.error, /Неделя закрыта/);
 assert.equal((await web("a", "/api/state")).body.revision, closedRevision);
@@ -231,14 +246,17 @@ assert.equal(
 );
 assert.equal(
   (
-    await expense(
-      token,
-      "dot-expense-" + crypto.randomUUID(),
-      { text: "2025-12-15 кофе 100" },
-    )
+    await expense(token, "dot-expense-" + crypto.randomUUID(), {
+      text: "2025-12-15 кофе 100",
+    })
   ).status,
   401,
   "Revoked credentials cannot write",
+);
+assert.equal(
+  await probe(token),
+  401,
+  "Revoked token fails the read-only status probe",
 );
 console.log(
   "Expense API passed: owner reauth, account scope, parser, past-open write, minimal receipt, replay/conflict, closed-week refusal, revocation",
