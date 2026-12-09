@@ -144,6 +144,7 @@ assert.match(saved.body.receiptId, /^[a-f0-9]{32}$/);
 const afterSave = (await web("a", "/api/state")).body,
   monthAfter = afterSave.state.months["2025-12"],
   savedExpense = monthAfter.expenses[0];
+current = afterSave;
 assert.equal(savedExpense.date, "2025-12-08");
 assert.equal(savedExpense.week, 1);
 assert.equal(monthAfter.weeks[1].closed, false);
