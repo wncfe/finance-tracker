@@ -74,7 +74,7 @@ const assert = require("node:assert/strict");
     await page.locator("#quickdialog").waitFor({ state: "visible" });
     assert.match(await page.locator("#quickDateContext").textContent(), /8 декабря 2025/);
     await page.locator("#quicktext").fill("кофе 250");
-    await page.locator("#quickparse button[type=submit]").click();
+    await page.locator("#quickparse button").click();
     const rowDate = page.locator('#quickrows [data-field="date"]');
     await rowDate.waitFor({ state: "visible" });
     assert.equal(await rowDate.inputValue(), "2025-12-08");
@@ -151,7 +151,7 @@ const assert = require("node:assert/strict");
     await page.locator("#quickopen").click();
     await page.locator("#quickdialog").waitFor({ state: "visible" });
     await page.locator("#quicktext").fill("кофе 350");
-    await page.locator("#quickparse button[type=submit]").click();
+    await page.locator("#quickparse button").click();
     await page.locator('#quickrows [data-field="date"]').fill("2025-12-09");
     await page.waitForFunction(() =>
       document.querySelector('[data-status="0"]').textContent.includes("Неделя закрыта"),
