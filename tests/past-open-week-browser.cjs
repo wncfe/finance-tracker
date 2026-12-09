@@ -75,8 +75,9 @@ const assert = require("node:assert/strict");
     assert.match(await page.locator("#quickDateContext").textContent(), /8 декабря 2025/);
     await page.locator("#quicktext").fill("кофе 250");
     await page.locator("#quickparse button").click();
-    const rowDate = page.locator('#quickrows [data-field="date"]');
-    await rowDate.waitFor({ state: "visible" });
+    const quickRow = page.locator('#quickrows [data-row="0"]');
+    await quickRow.waitFor({ state: "visible" });
+    const rowDate = quickRow.locator('[data-field="date"]');
     assert.equal(await rowDate.inputValue(), "2025-12-08");
     assert.equal(await page.locator('#quickrows [data-field="amount"]').inputValue(), "250");
     assert.equal(await page.locator("#quicksubmit").isEnabled(), true);
@@ -152,7 +153,12 @@ const assert = require("node:assert/strict");
     await page.locator("#quickdialog").waitFor({ state: "visible" });
     await page.locator("#quicktext").fill("кофе 350");
     await page.locator("#quickparse button").click();
-    await page.locator('#quickrows [data-field="date"]').fill("2025-12-09");
+    await page.locator('#quickrows [data-row="0"]').waitFor({ state: "visible" });
+    await page.locator('#quickrows [data-field="date"] + .picker-trigger').click();
+    const datePicker = page.locator(".picker[open]");
+    for (let index = 0; index < 12; index++)
+      await datePicker.locator('[data-month-move="-1"]').click();
+    await datePicker.locator('[data-value="2025-12-09"]').click();
     await page.waitForFunction(() =>
       document.querySelector('[data-status="0"]').textContent.includes("Неделя закрыта"),
     );
