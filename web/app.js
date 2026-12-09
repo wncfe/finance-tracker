@@ -172,6 +172,7 @@ async function api(path, data) {
         "historyRemainderDialog",
         "analysisDetails",
         "reportDialog",
+        "integrationPanel",
       ])
         if ($(id).open) $(id).close();
     }
