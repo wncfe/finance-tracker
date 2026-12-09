@@ -398,6 +398,8 @@ function renderWeek() {
   $("weekDetailSpent").textContent = money(weekTotal);
   $("weekDetailBalance").textContent = money(left);
   $("weekDetailBalance").classList.toggle("negative", left < 0);
+  const firstDate = `${selected}-${String(w.start).padStart(2, "0")}`;
+  $("weekAddExpense").hidden = w.closed || firstDate > todayDate();
   $("weekeditable").hidden = w.closed;
   $("limit").value = w.limit / 100;
   $("closeform").hidden = blocked;
@@ -561,6 +563,17 @@ function openWeek(index) {
   $("weekdialog").showModal();
 }
 $("dismiss").onclick = () => $("weekdialog").close();
+$("weekAddExpense").onclick = () => {
+  const w = current().weeks[week],
+    firstDate = `${selected}-${String(w.start).padStart(2, "0")}`,
+    lastDate = `${selected}-${String(w.end).padStart(2, "0")}`,
+    today = todayDate(),
+    date = firstDate <= today && today <= lastDate ? today : firstDate;
+  $("weekdialog").close();
+  document.dispatchEvent(
+    new CustomEvent("finance-open-quick-add", { detail: { date } }),
+  );
+};
 $("weekCloseAction").onclick = (event) => {
   if ($("closeform").hidden) event.preventDefault();
 };

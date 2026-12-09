@@ -592,6 +592,7 @@
         <div><dt>Осталось</dt><dd id="weekDetailBalance"></dd></div>
       </dl>
       <div id="weekeditable">
+        <button type="button" class="primary" id="weekAddExpense">Добавить расход</button>
         <details>
           <summary>Изменить лимит недели</summary>
           <form id="limitform">
@@ -725,6 +726,7 @@
           Несколько расходов разделяйте запятой, точкой с запятой или новой
           строкой. Без даты — сегодня; без года — текущий год.
         </p>
+        <p id="quickDateContext" class="muted" role="status" hidden></p>
         <button class="primary">Разобрать</button>
       </form>
       <form id="quicksave" hidden>
