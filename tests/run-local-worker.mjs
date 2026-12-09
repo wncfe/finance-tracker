@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const suite = process.argv[2] || "worker";
 assert.ok(
-  ["worker", "companion-browser", "past-open-week-browser"].includes(suite),
+  ["worker", "companion-browser", "past-open-week-browser", "expense-api"].includes(suite),
   `Unknown local Worker suite: ${suite}`,
 );
 const port = Number(process.env.TEST_WORKER_PORT || 8787);
@@ -101,6 +101,7 @@ try {
     worker: "tests/worker.mjs",
     "companion-browser": "tests/companion-browser.cjs",
     "past-open-week-browser": "tests/past-open-week-browser.cjs",
+    "expense-api": "tests/api-expenses.mjs",
   }[suite];
   const result = spawnSync(process.execPath, [test], {
     cwd: root,

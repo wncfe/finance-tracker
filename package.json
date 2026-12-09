@@ -10,7 +10,7 @@
     "test": "python -m unittest discover -s tests -v",
     "test:browser": "node tests/browser.cjs",
     "test:parity": "node tests/parity.mjs",
-    "test:worker": "node tests/run-local-worker.mjs worker",
+    "test:worker": "node tests/run-local-worker.mjs worker && node tests/run-local-worker.mjs expense-api",
     "cf:dev": "wrangler dev --local",
     "cf:check": "wrangler deploy --dry-run",
     "cf:deploy": "wrangler deploy",
