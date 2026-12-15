@@ -101,7 +101,7 @@ jobs:
               PORCELAIN_CAPTURE_DIR="artifacts/porcelain-composition/$label" \
               node tests/overview-composition-browser.cjs
           }
-          capture_composition before "$BASE_SHA" before
+          capture_composition before "$BASE_SHA" after
           capture_composition after "$HEAD_SHA" after
 
       - name: Capture analytics screenshots before and after
@@ -151,7 +151,7 @@ jobs:
               PORCELAIN_CAPTURE_DIR="artifacts/porcelain-history/$label" \
               node tests/mobile-layout-browser.cjs
           }
-          capture_history before "$BASE_SHA" before
+          capture_history before "$BASE_SHA" after
           capture_history after "$HEAD_SHA" after
 
       - uses: actions/upload-artifact@v4
