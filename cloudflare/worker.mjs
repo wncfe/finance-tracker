@@ -7,6 +7,7 @@ import {
 import { apply, reconcileBudgets, todayAt } from "./budget.mjs";
 import { loadFinance, financeWrites } from "./finance-store.mjs";
 import { companion } from "./companion.mjs";
+import { expenseApi } from "./expense-api.mjs";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const pw = (value, salt) =>
   scryptSync(value, Buffer.from(salt, "hex"), 64, {
@@ -52,6 +53,128 @@ async function user(request, db) {
     .bind(hash(token), Math.floor(Date.now() / 1000))
     .first();
 }
+async function integrationCredentials(request, url, db) {
+  const path = url.pathname,
+    account = await user(request, db);
+  if (!account) return json(401, { error: "Войдите в аккаунт" });
+  if (
+    path !== "/api/integration-credentials" &&
+    path !== "/api/integration-credentials/revoke"
+  )
+    return json(404, { error: "Не найдено" });
+  if (path === "/api/integration-credentials" && request.method === "GET") {
+    const rows = await db
+      .prepare(
+        "SELECT id,label,scope,created,expires,revoked FROM api_credentials WHERE user_id=? ORDER BY created DESC",
+      )
+      .bind(account.id)
+      .all();
+    return json(200, {
+      credentials: rows.results.map((row) => ({
+        id: row.id,
+        label: row.label,
+        scope: row.scope,
+        createdAt: new Date(row.created * 1000).toISOString(),
+        expiresAt: new Date(row.expires * 1000).toISOString(),
+        revokedAt:
+          row.revoked === null
+            ? null
+            : new Date(row.revoked * 1000).toISOString(),
+      })),
+    });
+  }
+  if (request.method !== "POST")
+    return json(405, { error: "Метод не поддерживается" });
+  const origin = request.headers.get("Origin");
+  if (
+    (origin && origin !== url.origin) ||
+    request.headers.get("Sec-Fetch-Site") === "cross-site"
+  )
+    return json(403, { error: "Недопустимый источник запроса" });
+  if (
+    request.headers.get("Content-Type")?.split(";")[0] !== "application/json"
+  )
+    return json(415, { error: "Ожидается JSON" });
+  if (Number(request.headers.get("Content-Length") || 0) > 4096)
+    return json(413, { error: "Слишком большой запрос" });
+  const body = await request.text();
+  if (body.length > 4096) return json(413, { error: "Слишком большой запрос" });
+  const data = JSON.parse(body);
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    return json(400, { error: "Некорректный запрос" });
+  const now = Math.floor(Date.now() / 1000);
+  if (path === "/api/integration-credentials/revoke") {
+    if (
+      Object.keys(data).length !== 1 ||
+      typeof data.id !== "string" ||
+      !/^[a-f0-9]{32}$/.test(data.id)
+    )
+      return json(400, { error: "Некорректный ID credentials" });
+    const revoked = await db
+      .prepare(
+        "UPDATE api_credentials SET revoked=? WHERE id=? AND user_id=? AND revoked IS NULL",
+      )
+      .bind(now, data.id, account.id)
+      .run();
+    return json(200, { revoked: revoked.meta.changes === 1 });
+  }
+
+  if (
+    !Object.keys(data).every((key) => ["password", "label"].includes(key)) ||
+    typeof data.password !== "string" ||
+    data.password.length < 10 ||
+    data.password.length > 256 ||
+    (data.label !== undefined && typeof data.label !== "string")
+  )
+    return json(400, { error: "Подтвердите пароль аккаунта" });
+  const password = await db
+    .prepare("SELECT salt,password FROM users WHERE id=?")
+    .bind(account.id)
+    .first();
+  const ip = hash(request.headers.get("CF-Connecting-IP") || "local"),
+    rate = await db
+      .prepare(
+        "INSERT INTO attempts(ip,count,until) VALUES(?,1,?) ON CONFLICT(ip) DO UPDATE SET count=CASE WHEN until>? THEN count+1 ELSE 1 END,until=CASE WHEN until>? THEN until ELSE excluded.until END RETURNING count",
+      )
+      .bind(ip, now + 900, now, now)
+      .first();
+  if (rate.count > 20)
+    return json(429, {
+      error: "Слишком много попыток. Повторите через 15 минут",
+    });
+  if (!equal(pw(data.password, password.salt), password.password))
+    return json(401, { error: "Неверный пароль аккаунта" });
+
+  const active = await db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM api_credentials WHERE user_id=? AND scope='expenses:create' AND revoked IS NULL AND expires>?",
+    )
+    .bind(account.id, now)
+    .first();
+  if (active.count >= 3)
+    return json(409, { error: "Отзовите одну из активных credentials" });
+  const label = (data.label || "Dot expenses").trim();
+  if (label.length < 1 || label.length > 60)
+    return json(400, { error: "Название: от 1 до 60 символов" });
+  const id = randomBytes(16).toString("hex"),
+    token = "fta_" + randomBytes(32).toString("base64url"),
+    expires = now + 90 * 24 * 60 * 60;
+  await db
+    .prepare(
+      "INSERT INTO api_credentials(id,user_id,label,token_hash,scope,created,expires) VALUES(?,?,?,?,?,?,?)",
+    )
+    .bind(id, account.id, label, hash(token), "expenses:create", now, expires)
+    .run();
+  return json(201, {
+    id,
+    label,
+    scope: "expenses:create",
+    createdAt: new Date(now * 1000).toISOString(),
+    expiresAt: new Date(expires * 1000).toISOString(),
+    token,
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url),
@@ -76,6 +199,13 @@ export default {
     try {
       if (path.startsWith("/api/companion/"))
         return await companion(request, db, () => user(request, db));
+      if (
+        path === "/api/integration-credentials" ||
+        path === "/api/integration-credentials/revoke"
+      )
+        return await integrationCredentials(request, url, db);
+      if (path === "/api/integrations/expenses")
+        return await expenseApi(request, db);
       if (path === "/api/config" && request.method === "GET")
         return json(200, { invitationRequired: true });
       if (path === "/api/state" && request.method === "GET") {
