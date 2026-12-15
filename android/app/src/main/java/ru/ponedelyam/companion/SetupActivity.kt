@@ -22,9 +22,29 @@ class SetupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { CompanionTheme {
             val store = store()
-            var server by rememberSaveable { mutableStateOf(store.read().optString("server")) }
+            var initialStoreRead by remember { mutableStateOf(readStoreState { store.read() }) }
+            val storedState = (initialStoreRead as? StoreReadState.Ready)?.value
+            if (storedState == null) {
+                val failure = (initialStoreRead as StoreReadState.Failed).error
+                Surface(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("Не удалось прочитать защищённое хранилище", style = MaterialTheme.typography.titleLarge)
+                        Text(companionErrorMessage(failure), color = MaterialTheme.colorScheme.error)
+                        Text("Данные и привязка не очищены. Пока чтение не восстановлено, подключение и изменение локального состояния выключены.")
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { initialStoreRead = readStoreState { store.read() } },
+                        ) { Text("Повторить чтение") }
+                        TextButton(onClick = { finish() }) { Text("Закрыть") }
+                    }
+                }
+            } else {
+            var server by rememberSaveable(storedState) { mutableStateOf(storedState.optString("server")) }
             var code by remember { mutableStateOf("") }
-            var connected by remember { mutableStateOf(store.read().has("token")) }
+            var connected by remember(storedState) { mutableStateOf(storedState.has("token")) }
             var message by remember { mutableStateOf("") }
             var working by remember { mutableStateOf(false) }
             var disconnect by remember { mutableStateOf(false) }
@@ -42,12 +62,15 @@ class SetupActivity : ComponentActivity() {
                             try {
                                 val base=Api.origin(server)
                                 val request=JSONObject().put("code",code).put("name",android.os.Build.MODEL)
-                                store.read().opt("accountId")?.let { request.put("accountId",it) }
+                                storedState.opt("accountId")?.let { request.put("accountId",it) }
                                 val result=Api(store).request("exchange",request,base)
-                                store.update { it.put("server",base);it.put("token",result.getString("token"));it.put("deviceId",result.getString("deviceId"));it.put("accountId",result.getInt("accountId"));it.remove("syncError") }
+                                val token=result.optString("token")
+                                val deviceId=result.optString("deviceId")
+                                if(!Regex("[A-Za-z0-9_-]{43}").matches(token) || deviceId.isBlank() || result.opt("accountId") !is Number || result.opt("expires") !is Number) throw ApiProtocolFailure()
+                                store.update { it.put("server",base);it.put("token",token);it.put("deviceId",deviceId);it.put("accountId",result.getInt("accountId"));it.remove("syncError") }
                                 connected=true;code="";message="Подключено. Добавьте виджет через меню рабочего стола."
                                 Sync.now(this@SetupActivity)
-                            } catch(e: Exception) {message=e.message?:"Нет связи. Повторите позже."}
+                            } catch(e: Exception) {message=companionErrorMessage(e)}
                             finally {working=false}
                         }
                     }) {Text(if(working) "Подключаем…" else if(connected) "Обновить доступ" else "Подключить")}
@@ -66,6 +89,7 @@ class SetupActivity : ComponentActivity() {
                 connected=false;server="";disconnect=false
                 scope.launch {refreshWidgets(this@SetupActivity)}
             }){Text("Удалить")}},dismissButton={TextButton(onClick={disconnect=false}){Text("Отмена")}})
+            }
         } }
     }
 }

@@ -32,14 +32,34 @@ class QuickAddActivity : ComponentActivity() {
         setContent {
             CompanionTheme {
                 val store = store()
-                var text by remember { mutableStateOf(store.read().optString("draft")) }
-                var frozen by remember { mutableStateOf(store.read().optBoolean("frozen")) }
+                var initialStoreRead by remember { mutableStateOf(readStoreState { store.read() }) }
+                val storedState = (initialStoreRead as? StoreReadState.Ready)?.value
+                if (storedState == null) {
+                    val failure = (initialStoreRead as StoreReadState.Failed).error
+                    Surface(Modifier.fillMaxSize(), shape = RoundedCornerShape(28.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().padding(24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text("Не удалось прочитать защищённое хранилище", style = MaterialTheme.typography.titleLarge)
+                            Text(companionErrorMessage(failure), color = MaterialTheme.colorScheme.error)
+                            Text("Данные не очищены. Пока чтение не восстановлено, отправка и создание нового ID выключены.")
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { initialStoreRead = readStoreState { store.read() } },
+                            ) { Text("Повторить чтение") }
+                            TextButton(onClick = { finish() }) { Text("Закрыть") }
+                        }
+                    }
+                } else {
+                var text by remember(storedState) { mutableStateOf(storedState.optString("draft")) }
+                var frozen by remember(storedState) { mutableStateOf(storedState.optBoolean("frozen")) }
                 var sending by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf("") }
                 val scope = rememberCoroutineScope()
                 val focus = remember { FocusRequester() }
                 val keyboard = LocalSoftwareKeyboardController.current
-                val connected = store.read().has("token")
+                val connected = storedState.has("token")
                 fun submit() {
                     if(sending || text.isBlank() || !connected) return
                     sending = true
@@ -58,7 +78,7 @@ class QuickAddActivity : ComponentActivity() {
                             finish()
                         } catch(e: Exception) {
                             if(e is kotlinx.coroutines.CancellationException) throw e
-                            error = if(e is ApiError) e.message.orEmpty() else "Нет связи. Текст сохранён. Повторите отправку — дубликата не будет."
+                            error = companionErrorMessage(e, expenseSubmission = true)
                             if(e is ApiError && e.status == 400) {
                                 store.update { it.remove("frozen"); it.remove("operationId") }
                                 frozen = false
@@ -69,7 +89,12 @@ class QuickAddActivity : ComponentActivity() {
                 Surface(shape = RoundedCornerShape(28.dp)) {
                     Column(Modifier.padding(22.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Записать расход", style = MaterialTheme.typography.titleLarge)
-                        OutlinedTextField(value = text, onValueChange = { if(it.length <= 4000) {text = it; store.draft(it)} },
+                        OutlinedTextField(value = text, onValueChange = { value ->
+                            if(value.length <= 4000) {
+                                text = value
+                                error = try { store.draft(value); "" } catch(e: Exception) { companionErrorMessage(e, expenseSubmission = true) }
+                            }
+                        },
                             label = { Text("Кофе 250; такси 430") }, readOnly = frozen, enabled = !sending,
                             modifier = Modifier.fillMaxWidth().focusRequester(focus), maxLines = 4,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -88,6 +113,7 @@ class QuickAddActivity : ComponentActivity() {
                     }
                 }
                 LaunchedEffect(Unit) { delay(150); if(!frozen) {focus.requestFocus(); keyboard?.show()} }
+                }
             }
         }
     }
