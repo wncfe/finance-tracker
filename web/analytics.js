@@ -44,8 +44,8 @@
     $("editExpenseAmount").value = (expense.amount / 100).toFixed(2);
     $("editExpenseDate").value = expense.date;
     $("editExpenseDate").max = todayDate();
-    $("editExpenseAmount").disabled = closed;
-    $("editExpenseDate").disabled = closed;
+    $("editExpenseAmount").disabled = closed || !!expense.refunded;
+    $("editExpenseDate").disabled = closed || !!expense.refunded;
     const merchants = MerchantDictionary.all(
       state.merchants || [],
       true,

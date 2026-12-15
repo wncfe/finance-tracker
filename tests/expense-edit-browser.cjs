@@ -79,7 +79,7 @@ const assert = require("node:assert/strict");
       week: 0,
       mode: "next",
     });
-    const limits = closed.state.months["2026-11"].weeks;
+    let limits = closed.state.months["2026-11"].weeks;
     await page.goto("http://127.0.0.1:8006/");
     await page.locator("#dashboard").waitFor({ state: "visible" });
     await page.locator("#tab-history").click();
@@ -108,6 +108,35 @@ const assert = require("node:assert/strict");
       await expenseRow.evaluate((el) => el === document.activeElement),
       true,
     );
+    const closedRow = page.locator(
+      `#history [data-expense-id="${closedExpense.id}"]`,
+    );
+    await closedRow.click();
+    assert.equal(
+      await details.locator("#expenseDetailsDelete").isDisabled(),
+      true,
+    );
+    page.once("dialog", (dialog) => dialog.accept());
+    await details.locator("#expenseDetailsRefund").click();
+    await closedRow.locator("s").waitFor();
+    assert.match(await closedRow.textContent(), /Возврат/);
+    const netText = await page.evaluate(() => money(10000));
+    await page.waitForFunction(
+      (value) =>
+        document.querySelector("#historyChartAmount").textContent === value,
+      netText,
+    );
+    const marked = (await state()).state.months["2026-11"];
+    assert.deepEqual(marked.expenses[0], { ...closedExpense, refunded: true });
+    assert.equal(marked.weeks[0].closed, true);
+    assert.equal(marked.weeks[0].limit, limits[0].limit);
+    await closedRow.click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await details.locator("#expenseDetailsRefund").click();
+    await closedRow.locator("s").waitFor({ state: "detached" });
+    const restored = (await state()).state.months["2026-11"];
+    assert.deepEqual(restored.expenses[0], closedExpense);
+    limits = restored.weeks;
     const open = async (id) => {
       await page.locator(`[data-expense-id="${id}"]:visible`).click();
       await page.locator("#expenseDetailsEdit").click();

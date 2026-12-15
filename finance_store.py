@@ -12,6 +12,7 @@ def migrate(db):
         migrate_merchant_categories(db)
         migrate_user_categories(db)
         migrate_transport_categories(db)
+        migrate_refunds(db)
         return
     script=(ROOT/'cloudflare/migrations/0003_normalized_finances.sql').read_text('utf-8')
     # executescript commits any existing transaction: begin inside the script.
@@ -28,6 +29,7 @@ def migrate(db):
         migrate_merchant_categories(db)
         migrate_user_categories(db)
         migrate_transport_categories(db)
+        migrate_refunds(db)
     except Exception:
         db.rollback()
         raise
@@ -67,6 +69,13 @@ def migrate_user_categories(db):
             db.rollback()
             raise
 
+def migrate_refunds(db):
+    if 'refunded' not in [r[1] for r in db.execute('PRAGMA table_info(expenses)')]:
+        try:db.executescript('BEGIN IMMEDIATE;\n'+(ROOT/'cloudflare/migrations/0012_expense_refunds.sql').read_text('utf-8')+'\nCOMMIT;')
+        except Exception:
+            db.rollback()
+            raise
+
 def load(db,user_id):
     state={'months':{}}
     columns=[r[1] for r in db.execute('PRAGMA table_info(months)')]
@@ -82,9 +91,11 @@ def load(db,user_id):
         state['months'][key]['weeks'].append(week)
     has_merchants='merchant_id' in [r[1] for r in db.execute('PRAGMA table_info(expenses)')]
     merchant_column='e.merchant_id' if has_merchants else 'NULL'
-    for key,identifier,week,amount,date,category,note,merchant_id in db.execute(f'SELECT e.month,e.id,e.week_index,e.amount,e.date,c.name,e.note,{merchant_column} FROM expenses e JOIN categories c ON c.id=e.category_id WHERE e.user_id=? ORDER BY e.month,e.position',(user_id,)):
+    refunded_column='e.refunded' if 'refunded' in [r[1] for r in db.execute('PRAGMA table_info(expenses)')] else '0'
+    for key,identifier,week,amount,date,category,note,merchant_id,refunded in db.execute(f'SELECT e.month,e.id,e.week_index,e.amount,e.date,c.name,e.note,{merchant_column},{refunded_column} FROM expenses e JOIN categories c ON c.id=e.category_id WHERE e.user_id=? ORDER BY e.month,e.position',(user_id,)):
         expense=dict(id=identifier,week=week,amount=amount,date=date,category=category,note=note)
         if merchant_id is not None:expense['merchantId']=merchant_id
+        if refunded:expense['refunded']=True
         state['months'][key]['expenses'].append(expense)
     if has_merchants:
         merchants=[dict(id=i,name=n,aliases=json.loads(a),**({'category':c} if c else {}),hidden=bool(h)) for i,n,a,c,h in db.execute('SELECT id,name,aliases,category,hidden FROM user_merchants WHERE user_id=? ORDER BY id',(user_id,))]
@@ -132,6 +143,9 @@ def save(db,user_id,before,after):
             if category is None:raise ValueError('Неизвестная категория')
             db.execute('INSERT INTO expenses(user_id,id,month,week_index,amount,date,category_id,note,position,merchant_id) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET month=excluded.month,week_index=excluded.week_index,amount=excluded.amount,date=excluded.date,category_id=excluded.category_id,note=excluded.note,position=excluded.position,merchant_id=excluded.merchant_id',
                        (user_id,e['id'],key,e['week'],e['amount'],e['date'],category[0],e['note'],i,e.get('merchantId')))
+            prior=previous.get(e['id'])
+            if bool(e.get('refunded')) != bool(prior and prior[1].get('refunded')):
+                db.execute('UPDATE expenses SET refunded=? WHERE user_id=? AND id=?',(int(bool(e.get('refunded'))),user_id,e['id']))
 
 
 def remove_transfers(db):

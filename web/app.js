@@ -223,7 +223,7 @@ function current() {
 const spent = (m, i) =>
   m.expenses
     .filter((e) => i === undefined || e.week === i)
-    .reduce((s, e) => s + e.amount, 0);
+    .reduce((s, e) => s + (e.refunded ? 0 : e.amount), 0);
 function expenseDate(value, today, yesterday) {
   if (value === today) return "Сегодня";
   if (value === yesterday) return "Вчера";
@@ -242,7 +242,7 @@ function expenseTitle(expense, merchant) {
     : expense.note || expense.category;
 }
 function sumExpenses(expenses) {
-  return expenses.reduce((total, expense) => total + expense.amount, 0);
+  return expenses.reduce((total, expense) => total + (expense.refunded ? 0 : expense.amount), 0);
 }
 function renderEntries(container, expenses, heading = "") {
   if (!expenses.length) {
@@ -269,8 +269,8 @@ function renderEntries(container, expenses, heading = "") {
         const title = expenseTitle(expense, merchants.get(expense.merchantId));
         return `<button type="button" class="entry" data-expense-id="${esc(expense.id)}" data-month="${esc(day.slice(0, 7))}" aria-haspopup="dialog" aria-controls="expenseDetails">
           <span class="icon" data-icon="${iconName}" data-entry-color="${categoryColor(expense.category)}" aria-hidden="true">${icon(iconName)}</span>
-          <span class="description"><span class="expense-title">${esc(title)}</span><small>${esc(expense.category)}</small></span>
-          <strong>${money(expense.amount)}</strong>
+          <span class="description"><span class="expense-title">${esc(title)}</span><small>${esc(expense.category)}${expense.refunded ? " · Возврат" : ""}</small></span>
+          <strong>${expense.refunded ? "<s>" + money(expense.amount) + "</s>" : money(expense.amount)}</strong>
         </button>`;
       });
       return `<section class="entry-group">

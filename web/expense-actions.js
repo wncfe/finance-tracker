@@ -3,6 +3,7 @@
   const dialog = $("expenseDetails"),
     edit = $("expenseDetailsEdit"),
     remove = $("expenseDetailsDelete"),
+    refund = $("expenseDetailsRefund"),
     date = $("expenseDetailsDate");
   let active = null,
     editing = null;
@@ -27,7 +28,13 @@
             (item) => item.id === expense.merchantId,
           )?.name
         : "";
-      active = { list, month, id, week: expense.week };
+      active = {
+        list,
+        month,
+        id,
+        week: expense.week,
+        refunded: !!expense.refunded,
+      };
       $("expenseDetailsTitle").textContent = expenseTitle(expense, merchant);
       $("expenseDetailsAmount").textContent = money(expense.amount);
       date.dateTime = expense.date;
@@ -42,7 +49,11 @@
       $("expenseDetailsNoteField").hidden =
         !expense.note || !expense.merchantId;
       $("expenseDetailsClosed").hidden = !closed;
-      remove.disabled = closed;
+      $("expenseDetailsRefunded").hidden = !active.refunded;
+      refund.textContent = active.refunded
+        ? "Отменить отметку о возврате"
+        : "Отметить возврат";
+      remove.disabled = closed || active.refunded;
       dialog.showModal();
     });
   }
@@ -60,6 +71,27 @@
     if (editing && !$("dashboard").hidden) restoreFocus(editing);
     editing = null;
   });
+  refund.onclick = async () => {
+    if (!active || busy) return;
+    const { list, month, id, week, refunded } = active;
+    const message = refunded
+      ? "Снова учитывать эту операцию в расходах?"
+      : "Деньги вернулись полностью? Операция останется в истории, но не будет учитываться в расходах.";
+    if (!confirm(message)) return;
+    dialog.close();
+    if (
+      await mutate({
+        type: "expense_refund",
+        month,
+        id,
+        week,
+        refunded: !refunded,
+      })
+    )
+      toast(refunded ? "Отметка о возврате снята" : "Возврат учтён");
+    if (!$("dashboard").hidden && document.activeElement === document.body)
+      restoreFocus({ list, id });
+  };
   remove.onclick = async () => {
     if (!active || busy || remove.disabled || !confirm("Удалить эту трату?"))
       return;

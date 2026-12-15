@@ -75,7 +75,7 @@ def ensure(state, key):
     return state['months'][key]
 
 def spent(m, i=None):
-    return sum(e['amount'] for e in m['expenses'] if i is None or e['week'] == i)
+    return sum(e['amount'] for e in m['expenses'] if not e.get('refunded') and (i is None or e['week'] == i))
 
 def accounted(w):
     # Settlement funds future weeks without rewriting the historical limit.
@@ -193,6 +193,15 @@ def _apply_action(state, action, today):
         return state
     action = dict(action)
     if action.get('category') == 'Продукты': action['category']='Супермаркеты'
+    if action.get('type') == 'expense_refund':
+        if type(action.get('refunded')) is not bool or type(action.get('week')) is not int or set(action)-{'type','month','week','id','refunded'}:
+            raise ValueError('Некорректные данные возврата')
+        source=state['months'].get(action.get('month'))
+        expense=next((e for e in source['expenses'] if e['id']==action.get('id') and e['week']==action['week']),None) if source else None
+        if expense is None: raise ValueError('Расход не найден')
+        if action['refunded']: expense['refunded']=True
+        else: expense.pop('refunded',None)
+        return reconcile_budgets(state)
     if action.get('type') == 'expense_update':
         if set(action)-{'type','month','week','id','amount','date','category','merchantId'}:
             raise ValueError('Неизвестные поля изменения расхода')
@@ -202,6 +211,8 @@ def _apply_action(state, action, today):
         if expense is None: raise ValueError('Расход не найден')
         updated=dict(expense)
         updated.update({k:action[k] for k in ('amount','date','category','merchantId') if k in action})
+        if expense.get('refunded') and (updated['amount']!=expense['amount'] or updated['date']!=expense['date']):
+            raise ValueError('Сначала отмените отметку о возврате')
         amount(updated['amount'],True)
         if not isinstance(updated['date'],str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',updated['date']): raise ValueError('Некорректная дата')
         date=dt.date.fromisoformat(updated['date'])
@@ -275,6 +286,8 @@ def _apply_action(state, action, today):
             if merchant_id: expense['merchantId']=merchant_id
             m['expenses'].append(expense)
         elif kind == 'delete':
+            if any(e['id']==action.get('id') and e['week']==i and e.get('refunded') for e in m['expenses']):
+                raise ValueError('Сначала отмените отметку о возврате')
             m['expenses'] = [e for e in m['expenses'] if not(e['id']==action['id'] and e['week']==i)]
         elif kind == 'limit':
             value = amount(action['amount'])

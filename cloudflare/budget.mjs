@@ -110,7 +110,7 @@ function ensure(state, key) {
 export const spent = (m, i) =>
   m.expenses
     .filter((e) => i === undefined || e.week === i)
-    .reduce((s, e) => s + e.amount, 0);
+    .reduce((s, e) => s + (e.refunded ? 0 : e.amount), 0);
 const openWeeks = (m) => m.weeks.flatMap((w, i) => (w.closed ? [] : [i]));
 
 export function reconcileBudgets(state) {
@@ -126,7 +126,10 @@ export function reconcileBudgets(state) {
     const allocated = open.reduce((sum, i) => sum + m.weeks[i].limit, 0);
     const adjustment = Math.max(0, m.budget - reserved) - allocated;
     if (adjustment > 0) {
-      const shares = allocate(adjustment, open.map(() => 1));
+      const shares = allocate(
+        adjustment,
+        open.map(() => 1),
+      );
       open.forEach((i, j) => (m.weeks[i].limit += shares[j]));
     } else if (adjustment < 0) {
       // Old records lack the closing mode. Split the debit across open weeks,
@@ -184,7 +187,11 @@ export function todayAt(instant = new Date()) {
   return new Date(instant.getTime() + 5 * 3600000).toISOString().slice(0, 10);
 }
 export function apply(original, action, today = todayAt()) {
-  return applyAction(reconcileBudgets(structuredClone(original)), action, today);
+  return applyAction(
+    reconcileBudgets(structuredClone(original)),
+    action,
+    today,
+  );
 }
 
 function applyAction(state, action, today) {
@@ -311,6 +318,23 @@ function applyAction(state, action, today) {
     }
     return state;
   }
+  if (action.type === "expense_refund") {
+    check(
+      typeof action.refunded === "boolean" &&
+        Number.isInteger(action.week) &&
+        Object.keys(action).every((k) =>
+          ["type", "month", "week", "id", "refunded"].includes(k),
+        ),
+      "Некорректные данные возврата",
+    );
+    const expense = state.months[action.month]?.expenses?.find(
+      (e) => e.id === action.id && e.week === action.week,
+    );
+    check(expense, "Расход не найден");
+    if (action.refunded) expense.refunded = true;
+    else delete expense.refunded;
+    return reconcileBudgets(state);
+  }
   if (action.type === "expense_update") {
     check(Number.isInteger(action.week), "Некорректная неделя");
     check(
@@ -336,6 +360,11 @@ function applyAction(state, action, today) {
     const updated = { ...expense };
     for (const field of ["amount", "date", "category", "merchantId"])
       if (Object.hasOwn(action, field)) updated[field] = action[field];
+    check(
+      !expense.refunded ||
+        (updated.amount === expense.amount && updated.date === expense.date),
+      "Сначала отмените отметку о возврате",
+    );
     amount(updated.amount, true);
     check(
       typeof updated.date === "string" &&
@@ -476,6 +505,12 @@ function applyAction(state, action, today) {
         ...(merchantId ? { merchantId } : {}),
       });
     } else if (type === "delete") {
+      check(
+        !m.expenses.some(
+          (e) => e.id === action.id && e.week === i && e.refunded,
+        ),
+        "Сначала отмените отметку о возврате",
+      );
       m.expenses = m.expenses.filter(
         (e) => !(e.id === action.id && e.week === i),
       );

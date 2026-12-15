@@ -192,7 +192,7 @@ const ExpenseHistoryView = (() => {
       if (!at) return '<div class="history-slide" aria-hidden="true"></div>';
       const range = period(at);
       const neighbor = A.summarize(
-        { expenses: trackedExpenses(data, range) },
+        { expenses: trackedExpenses(data, range).filter((e) => !e.refunded) },
         range,
       );
       return chartMarkup(neighbor, chartBreakdown(neighbor).slices, slot);
@@ -240,9 +240,12 @@ const ExpenseHistoryView = (() => {
   function render() {
     const p = period();
     const range = p;
-    const data = A.index(state);
+    const data = A.index(state, { includeRefunded: true });
     const matched = trackedExpenses(data, range);
-    const summary = A.summarize({ expenses: matched }, range);
+    const summary = A.summarize(
+      { expenses: matched.filter((e) => !e.refunded) },
+      range,
+    );
     const visible = activeCategory
       ? matched.filter((expense) => expense.category === activeCategory)
       : matched;

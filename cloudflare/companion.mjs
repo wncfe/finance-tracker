@@ -41,13 +41,13 @@ export function summary(state, today = todayAt()) {
   const w = m.weeks[i],
     total = spent(m, i),
     groups = new Map();
-  for (const e of m.expenses.filter((e) => e.week === i))
+  for (const e of m.expenses.filter((e) => e.week === i && !e.refunded))
     groups.set(e.category, (groups.get(e.category) || 0) + e.amount);
   return {
     today,
     remaining: w.limit - total,
     todaySpent: m.expenses
-      .filter((e) => e.date === today)
+      .filter((e) => e.date === today && !e.refunded)
       .reduce((s, e) => s + e.amount, 0),
     daysLeft: w.end - day,
     progress: w.limit > 0 ? Math.min(1, total / w.limit) : 0,
