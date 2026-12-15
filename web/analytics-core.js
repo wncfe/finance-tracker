@@ -41,7 +41,7 @@
       to: end > "2100-12-31" ? "2100-12-31" : end,
     };
   }
-  function index(state) {
+  function index(state, { includeRefunded = false } = {}) {
     const merchants = new Map(
       (
         root.MerchantDictionary?.all(state.merchants || [], true) ||
@@ -51,6 +51,7 @@
     );
     const expenses = Object.values(state.months)
       .flatMap((m) => m.expenses)
+      .filter((e) => includeRefunded || !e.refunded)
       .map((e) =>
         e.merchantId ? { ...e, merchantName: merchants.get(e.merchantId) } : e,
       )
@@ -250,7 +251,8 @@
         perDay: 0,
         over: Math.max(0, -left),
       };
-    if (!remainingDays) return { status: "actual", left, perDay: 0, forecast: left };
+    if (!remainingDays)
+      return { status: "actual", left, perDay: 0, forecast: left };
     const perDay = left < 0 ? 0 : Math.floor(left / remainingDays),
       over = Math.max(0, -left);
     const history = daily(

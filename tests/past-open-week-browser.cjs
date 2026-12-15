@@ -187,9 +187,37 @@ const assert = require("node:assert/strict");
       afterRejectedWrites.state.months["2025-12"],
       beforeRejectedWrites.state.months["2025-12"],
     );
+    await page.locator("#tab-history").click();
+    await historyRow.click();
+    assert.equal(await page.locator("#expenseDetailsDelete").isDisabled(), true);
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#expenseDetailsRefund").click();
+    await historyRow.locator("s").waitFor();
+    assert.match(await historyRow.textContent(), /Возврат/);
+    let refundState = (await state()).state.months["2025-12"];
+    assert.equal(refundState.weeks[1].closed, true);
+    assert.deepEqual(refundState.expenses[0], { ...expense, refunded: true });
+    assert.equal(await page.evaluate(() => ExpenseAnalytics.index(state).expenses.length), 0);
+    await page.locator("#tab-overview").click();
+    assert.equal(await page.locator("#balance").textContent(), await amountText(300000));
+
+    await page.reload();
+    await page.locator("#dashboard").waitFor({ state: "visible" });
+    await selectDecember();
+    await page.locator("#tab-history").click();
+    await historyRow.locator("s").waitFor();
+    await historyRow.click();
+    assert.equal(await page.locator("#expenseDetailsRefunded").isVisible(), true);
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#expenseDetailsRefund").click();
+    await historyRow.locator("s").waitFor({ state: "detached" });
+    refundState = (await state()).state.months["2025-12"];
+    assert.deepEqual(refundState.expenses[0], expense);
+    await page.locator("#tab-overview").click();
+    assert.equal(await page.locator("#balance").textContent(), await amountText(270000));
     assert.deepEqual(errors, []);
     console.log(
-      "Past open week PWA: limit edit, contextual quick add, expense edit, reload, history/balances, and closed-week rejection passed",
+      "Past open week PWA: limit edit, contextual quick add, expense edit, reload, history/balances, closed-week rejection, and persistent refund/undo passed",
     );
   } finally {
     await browser.close();

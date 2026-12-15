@@ -449,4 +449,93 @@ assert.equal(summary({ months: {} }, "2026-11-30").remaining, null);
 console.log(
   "Companion: pairing, auth scope, isolation, replay, CAS review, drafts, summary and revoke passed",
 );
+
+// The actual API persists a closed-week refund transaction and replays its receipt.
+const refundOwner = await account("refund-owner");
+const refundMonth = "2025-12";
+const refundState = async () =>
+  (await call("state", { cookie: refundOwner })).data;
+const refundWrite = async (action, cookie = refundOwner) =>
+  call("action", {
+    cookie,
+    body: {
+      revision: (await call("state", { cookie })).data.revision,
+      operationId: crypto.randomUUID(),
+      action,
+    },
+  });
+assert.equal(
+  (await refundWrite({ type: "budget", month: refundMonth, amount: 300000 }))
+    .status,
+  200,
+);
+assert.equal(
+  (
+    await refundWrite({
+      type: "expense",
+      month: refundMonth,
+      week: 0,
+      date: "2025-12-02",
+      note: "Подписка",
+      category: "Подписки и цифровые сервисы",
+      amount: 90000,
+    })
+  ).status,
+  200,
+);
+assert.equal(
+  (
+    await refundWrite({
+      type: "close",
+      month: refundMonth,
+      week: 0,
+      mode: "next",
+    })
+  ).status,
+  200,
+);
+const beforeRefund = await refundState();
+const oldMonth = beforeRefund.state.months[refundMonth];
+const beforeRow = oldMonth.expenses[0];
+const refund = {
+  type: "expense_refund",
+  month: refundMonth,
+  week: 0,
+  id: beforeRow.id,
+  refunded: true,
+};
+assert.equal((await refundWrite(refund, b)).status, 400);
+const request = {
+  cookie: refundOwner,
+  body: {
+    revision: beforeRefund.revision,
+    operationId: crypto.randomUUID(),
+    action: refund,
+  },
+};
+assert.equal((await call("action", request)).status, 200);
+assert.equal((await call("action", request)).status, 200);
+const afterRefund = await refundState();
+const newMonth = afterRefund.state.months[refundMonth];
+assert.equal(afterRefund.revision, beforeRefund.revision + 1);
+assert.deepEqual(newMonth.expenses, [{ ...beforeRow, refunded: true }]);
+assert.equal(newMonth.budget, oldMonth.budget);
+assert.equal(newMonth.weeks[0].closed, true);
+assert.equal(newMonth.weeks[0].limit, oldMonth.weeks[0].limit);
+const available = (m) =>
+  m.weeks.filter((w) => !w.closed).reduce((sum, w) => sum + w.limit, 0);
+assert.equal(available(newMonth) - available(oldMonth), beforeRow.amount);
+assert.equal(summary(afterRefund.state, "2025-12-02").todaySpent, 0);
+assert.equal((await refundWrite({ ...refund, refunded: false })).status, 200);
+assert.deepEqual(
+  (await refundState()).state.months[refundMonth].expenses,
+  oldMonth.expenses,
+);
+assert.equal(
+  available((await refundState()).state.months[refundMonth]),
+  available(oldMonth),
+);
+console.log(
+  "Closed-week refund: ownership, persistence, replay, net balance and undo passed",
+);
 sqlite.close();

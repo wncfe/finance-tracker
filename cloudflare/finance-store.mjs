@@ -53,6 +53,7 @@ export async function loadFinance(db, userId) {
       date: e.date,
       category: e.category,
       note: e.note,
+      ...(e.refunded === 1 ? { refunded: true } : {}),
       ...(e.merchant_id !== null ? { merchantId: e.merchant_id } : {}),
     });
   if (result[4].results.length)
@@ -176,6 +177,11 @@ export function financeWrites(db, userId, before, after, token) {
           e.merchantId ?? null,
         ],
       );
+      if (Boolean(prior?.e.refunded) !== Boolean(e.refunded))
+        add(
+          `UPDATE expenses SET refunded=? WHERE user_id=? AND id=? AND ${guard}`,
+          [e.refunded ? 1 : 0, userId, e.id],
+        );
     });
   }
   return statements;

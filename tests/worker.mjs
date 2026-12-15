@@ -498,6 +498,32 @@ assert.deepEqual(
   "Rejected closed-week writes do not change stored data",
 );
 
+const refundAction = {
+  type: "expense_refund", month: pastMonth, week: 1, id: pastExpense.id, refunded: true,
+};
+const refundRequest = {
+  revision: closedPastState.revision,
+  operationId: crypto.randomUUID(),
+  action: refundAction,
+};
+assert.equal((await api(pastOpenClient, "action", refundRequest))[0], 200);
+assert.equal((await api(pastOpenClient, "action", refundRequest))[0], 200);
+const refundedState = (await api(pastOpenClient, "state"))[1];
+assert.equal(refundedState.revision, closedPastState.revision + 1);
+const refundedMonth = refundedState.state.months[pastMonth];
+assert.equal(refundedMonth.budget, closedPastMonth.budget);
+assert.equal(refundedMonth.weeks[1].closed, true);
+assert.equal(refundedMonth.weeks[1].limit, closedPastMonth.weeks[1].limit);
+assert.deepEqual(refundedMonth.expenses[0], { ...closedPastMonth.expenses[0], refunded: true });
+const available = (m) => m.weeks.reduce((sum, w) => sum + (w.closed ? 0 : w.limit), 0);
+assert.equal(available(refundedMonth), available(closedPastMonth) + pastExpense.amount);
+assert.equal((await action(pastOpenClient, { ...refundAction, refunded: "true" }))[0], 400);
+assert.equal((await action(pastOpenClient, { ...refundAction, id: "another-expense" }))[0], 400);
+assert.equal((await action(pastOpenClient, { ...refundAction, refunded: false }))[0], 200);
+const unmarkedMonth = (await api(pastOpenClient, "state"))[1].state.months[pastMonth];
+assert.deepEqual(unmarkedMonth.expenses, closedPastMonth.expenses);
+assert.equal(available(unmarkedMonth), available(closedPastMonth));
+
 const closeClient = "close-all-" + suffix;
 const today = (await register(closeClient)).today;
 const historicMonth = previousMonth(today);
